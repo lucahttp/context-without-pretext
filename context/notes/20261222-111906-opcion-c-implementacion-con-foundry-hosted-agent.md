@@ -1,10 +1,7 @@
 ---
 type: Note
-title: "Opción C: implementación con Foundry Hosted Agents + Microsoft Agent
-  Framework (dic-2026)"
-description: "# Opción C: implementación con Foundry Hosted Agents + Microsoft
-  Agent Framework (dic-2026) Idea: orquestador y workers son contenedores
-  propios (Python 3.11..."
+title: "Opción C: implementación con Foundry Hosted Agents + Microsoft Agent Framework (dic-2026) [ver nota v2 sin Power Automate]"
+description: "Hosted Agents + Agent Framework: contrato 8088, sesiones/sandbox VM, Toolbox MCP, workflows, costos. Trigger/write-back de Planner actualizados en la nota 'Opción C sin Power Automate'."
 tags:
   - foundry
   - hosted-agents
