@@ -1,10 +1,7 @@
 ---
 type: Note
-title: "Opción C sin Power Automate: Azure Functions + Graph API para Planner
-  (v2 dic-2026)"
-description: "# Opción C sin Power Automate: Azure Functions + Graph API para
-  Planner (v2 dic-2026) Reemplaza TODO Power Automate en la Opción C (Foundry
-  Hosted Agents + A..."
+title: "Opción C sin Power Automate (v2 REVERTIDA): Azure Functions + Graph API para Planner"
+description: "REVERTIDA por el usuario (pidió usar todo Power Automate). Referencia de reemplazos: Azure Function Timer polling Graph + Graph PATCH write-back. La vigente es la nota 'Opción C Power Automate-first (v3)'."
 tags:
   - foundry
   - hosted-agents
@@ -18,7 +15,9 @@ generated:
   at: 2026-12-22T11:36:23.832Z
 ---
 
-# Opción C sin Power Automate: Azure Functions + Graph API para Planner (v2 dic-2026)
+# Opción C sin Power Automate: Azure Functions + Graph API para Planner (v2 REVERTIDA)
+
+> REVERTIDA por el usuario: pidió lo contrario («usa todo lo que puedas Power Automate»). La vigente es la nota «Opción C Power Automate-first (v3): flows Planner→Foundry→callback». Este documento queda como referencia de reemplazos si alguna vez se necesita quitar Power Automate.
 
 Reemplaza TODO Power Automate en la Opción C (Foundry Hosted Agents + Agent Framework): trigger Planner, HTTP de entrada, write-back y notificaciones. Informe: implementacion-opcion-c-sin-powerautomate.md (scratch de la sesión).
 

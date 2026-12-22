@@ -1,6 +1,6 @@
 ---
 type: Note
-title: "Opción C: implementación con Foundry Hosted Agents + Microsoft Agent Framework (dic-2026) [ver nota v2 sin Power Automate]"
+title: "Opción C: implementación con Foundry Hosted Agents + Microsoft Agent Framework (dic-2026) [ver nota v3 Power Automate-first]"
 description: "Hosted Agents + Agent Framework: contrato 8088, sesiones/sandbox VM, Toolbox MCP, workflows, costos. Trigger/write-back de Planner actualizados en la nota 'Opción C sin Power Automate'."
 tags:
   - foundry
