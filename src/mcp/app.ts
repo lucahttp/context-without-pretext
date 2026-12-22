@@ -91,6 +91,71 @@ export function createMcpServer(router: ContextRouter): McpServer {
     },
   );
 
+  if (router.hasAdapter("code_graph")) {
+    server.registerTool(
+      "context_trace",
+      {
+        title: "Trace code paths",
+        description:
+          "Delegate to the configured code graph adapter (codebase-memory-mcp): callers, callees or both for a symbol. Read-only; the graph is built by the adapter, not by this index.",
+        inputSchema: {
+          symbol: z.string().min(1).describe("Function, method or symbol name as indexed by the code graph"),
+          direction: z
+            .enum(["inbound", "outbound", "both"])
+            .optional()
+            .describe("inbound = callers, outbound = callees, both (default)"),
+          depth: z.number().int().min(1).max(15).optional().describe("Traversal depth (default 3)"),
+        },
+      },
+      async (args) => {
+        try {
+          return textResult(
+            await router.trace({
+              symbol: args.symbol,
+              ...(args.direction ? { direction: args.direction } : {}),
+              ...(args.depth ? { depth: args.depth } : {}),
+            }),
+          );
+        } catch (err) {
+          return textResult(`context_trace failed: ${errorMessage(err)}`, true);
+        }
+      },
+    );
+  }
+
+  if (router.hasAdapter("library_docs")) {
+    server.registerTool(
+      "context_docs",
+      {
+        title: "Library documentation",
+        description:
+          "Query versioned library documentation through the configured library docs adapter (neuledge/context). Only libraries declared in the manifest are allowed. Returns sections with source paths and a token budget.",
+        inputSchema: {
+          library: z.string().min(1).describe("Library name, e.g. zod"),
+          topic: z.string().min(1).describe("Topic or keywords, e.g. coerce string"),
+          version: z.string().min(1).optional().describe("Optional exact installed version"),
+          limit: z.number().int().min(1).max(10).optional().describe("Maximum sections (default 3)"),
+          budget_tokens: z.number().int().min(64).max(20000).optional().describe("Token budget (default 2000)"),
+        },
+      },
+      async (args) => {
+        try {
+          return textResult(
+            await router.docs({
+              library: args.library,
+              topic: args.topic,
+              ...(args.version ? { version: args.version } : {}),
+              ...(args.limit ? { limit: args.limit } : {}),
+              ...(args.budget_tokens ? { budgetTokens: args.budget_tokens } : {}),
+            }),
+          );
+        } catch (err) {
+          return textResult(`context_docs failed: ${errorMessage(err)}`, true);
+        }
+      },
+    );
+  }
+
   // Write tools do not exist in the public profile.
   if (router.profile === "private") {
     server.registerTool(

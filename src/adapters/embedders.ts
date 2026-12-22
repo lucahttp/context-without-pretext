@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Embedder, EmbedRole } from "../core/ports.js";
-import type { EmbeddingConfig } from "../core/types.js";
+import type { EmbeddingConfig, PoolingMode } from "../core/types.js";
 
 /**
  * Deterministic feature-hashing embedder. No model download, no network.
@@ -53,7 +53,7 @@ export class TransformersEmbedder implements Embedder {
     private readonly options: {
       dtype?: string;
       normalize?: boolean;
-      pooling?: "mean" | "cls" | "none";
+      pooling?: PoolingMode;
       queryPrefix?: string;
       passagePrefix?: string;
     } = {},

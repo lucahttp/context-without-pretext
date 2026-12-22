@@ -1,0 +1,66 @@
+# Embedding candidates for `npm run bakeoff`.
+# Same chunker, RRF settings, corpus (docs/ + context/notes/) and eval set for every candidate.
+candidates:
+  - id: minilm-l6-en
+    note: Baseline. Tiny English model, cached quickly, ~23 MB q8.
+    embedding:
+      provider: transformers
+      model: Xenova/all-MiniLM-L6-v2
+      dtype: q8
+      dims: 384
+      normalize: true
+      pooling: mean
+
+  - id: multilingual-minilm
+    note: Multilingual MiniLM (50+ languages), mean pooling, ~118 MB q8.
+    embedding:
+      provider: transformers
+      model: Xenova/paraphrase-multilingual-MiniLM-L12-v2
+      dtype: q8
+      dims: 384
+      normalize: true
+      pooling: mean
+
+  - id: bge-m3
+    note: MIT, multilingual, 8K context, CLS pooling, no prefixes, ~568 MB q8.
+    embedding:
+      provider: transformers
+      model: Xenova/bge-m3
+      dtype: q8
+      dims: 1024
+      normalize: true
+      pooling: cls
+
+  - id: embeddinggemma-2
+    note: Apache-2.0, 768 dims, 8K context, mean pooling, task prefixes, ~314 MB q8 (text).
+    embedding:
+      provider: transformers
+      model: onnx-community/embeddinggemma-2-ONNX
+      dtype: q8
+      dims: 768
+      normalize: true
+      pooling: mean
+      queryPrefix: "task: search result | query: "
+      passagePrefix: "title: none | text: "
+
+  - id: qwen3-embedding-0.6b
+    note: Apache-2.0, 1024 dims, 32K context, last-token pooling, instruct query prefix, ~614 MB q8.
+    embedding:
+      provider: transformers
+      model: onnx-community/Qwen3-Embedding-0.6B-ONNX
+      dtype: q8
+      dims: 1024
+      normalize: true
+      pooling: last_token
+      queryPrefix: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+
+  - id: f2llm-v2-0.6b
+    note: Apache-2.0, 1024 dims, 40K context, last-token pooling, instruct query prefix, ~598 MB q8.
+    embedding:
+      provider: transformers
+      model: onnx-community/F2LLM-v2-0.6B-ONNX
+      dtype: q8
+      dims: 1024
+      normalize: true
+      pooling: last_token
+      queryPrefix: "Instruct: Given a question, retrieve passages that can help answer the question.\nQuery: "

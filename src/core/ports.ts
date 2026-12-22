@@ -1,10 +1,12 @@
 import type {
   ChunkInput,
+  DocsHit,
   FileState,
   LexicalHit,
   Profile,
   SearchFilter,
   StoredChunk,
+  TraceDirection,
   VectorHit,
 } from "./types.js";
 
@@ -44,4 +46,20 @@ export interface Embedder {
 export interface WebFetcher {
   readonly name: string;
   fetchMarkdown(url: string): Promise<{ markdown: string }>;
+}
+
+/** Query-time code graph port (codebase-memory-mcp CLI in production). */
+export interface CodeGraphAdapter {
+  readonly name: string;
+  trace(input: { project: string; symbol: string; direction: TraceDirection; depth: number }): Promise<unknown>;
+}
+
+/** Query-time library documentation port (neuledge/context CLI in production). */
+export interface LibraryDocsAdapter {
+  readonly name: string;
+  query(input: {
+    library: string;
+    topic: string;
+    version?: string;
+  }): Promise<{ library: string; version?: string; results: DocsHit[] }>;
 }

@@ -2,16 +2,18 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { glob } from "tinyglobby";
 import { stringify as yamlStringify } from "yaml";
-import { chunkMarkdown, okfVersion } from "./chunking.js";
+import { chunkMarkdown, estimateTokens, okfVersion } from "./chunking.js";
 import { sha256Hex } from "./hashing.js";
 import { acquireLock } from "./lock.js";
-import type { Embedder, Store, WebFetcher } from "./ports.js";
+import type { CodeGraphAdapter, Embedder, LibraryDocsAdapter, Store, WebFetcher } from "./ports.js";
 import { rrfFuse, trimToBudget } from "./ranking.js";
 import {
   chunkKey,
   errorMessage,
+  type AdapterSource,
   type ChunkDraft,
   type ChunkInput,
+  type DocsResponse,
   type HealthReport,
   type IndexedKind,
   type Manifest,
@@ -24,6 +26,8 @@ import {
   type SearchResponse,
   type SourceDecl,
   type SyncReport,
+  type TraceDirection,
+  type TraceResponse,
   type Visibility,
   type WebSource,
 } from "./types.js";
@@ -38,6 +42,9 @@ export interface ContextRouterOptions {
   store: Store;
   embedder: Embedder;
   webFetcher?: WebFetcher;
+  /** Query-time adapters; wired by the composition root when the manifest declares them. */
+  codeGraph?: CodeGraphAdapter;
+  libraryDocs?: LibraryDocsAdapter;
   now?: () => Date;
 }
 
@@ -67,6 +74,8 @@ export class ContextRouter {
   private readonly store: Store;
   private readonly embedder: Embedder;
   private readonly webFetcher: WebFetcher | undefined;
+  private readonly codeGraph: CodeGraphAdapter | undefined;
+  private readonly libraryDocs: LibraryDocsAdapter | undefined;
   private readonly now: () => Date;
   private syncInFlight: Promise<SyncReport> | null = null;
 
@@ -80,7 +89,102 @@ export class ContextRouter {
     this.store = options.store;
     this.embedder = options.embedder;
     this.webFetcher = options.webFetcher;
+    this.codeGraph = options.codeGraph;
+    this.libraryDocs = options.libraryDocs;
     this.now = options.now ?? (() => new Date());
+  }
+
+  /** Visible adapter sources for this profile. Private sources are invisible to the public profile. */
+  private visibleAdapterSources(kind: "code_graph" | "library_docs"): AdapterSource[] {
+    return this.manifest.sources.filter(
+      (source): source is AdapterSource =>
+        source.kind === kind && (this.profile === "private" || source.visibility === "public"),
+    );
+  }
+
+  /** True when the manifest declares this adapter kind for the profile and an adapter is wired for it. */
+  hasAdapter(kind: "code_graph" | "library_docs"): boolean {
+    const adapter = kind === "code_graph" ? this.codeGraph : this.libraryDocs;
+    if (!adapter) return false;
+    return this.visibleAdapterSources(kind).some((source) => source.adapter === adapter.name);
+  }
+
+  /** Delegate a symbol trace to the configured code graph adapter (codebase-memory-mcp). */
+  async trace(input: { symbol: string; direction?: TraceDirection; depth?: number }): Promise<TraceResponse> {
+    const symbol = input.symbol.trim();
+    if (!symbol) throw new Error("context_trace requires a symbol name");
+    const direction: TraceDirection = input.direction ?? "both";
+    if (direction !== "inbound" && direction !== "outbound" && direction !== "both") {
+      throw new Error(`Invalid direction "${String(direction)}": expected inbound, outbound or both`);
+    }
+    const depth = input.depth ?? 3;
+    if (!Number.isInteger(depth) || depth < 1 || depth > 15) {
+      throw new Error("depth must be an integer between 1 and 15");
+    }
+    const adapter = this.codeGraph;
+    const source = adapter
+      ? this.visibleAdapterSources("code_graph").find(
+          (candidate) =>
+            candidate.adapter === adapter.name &&
+            typeof candidate.options?.project === "string" &&
+            candidate.options.project.trim().length > 0,
+        )
+      : undefined;
+    if (!adapter || !source) {
+      throw new Error(
+        `No wired code_graph adapter with a project is available for the ${this.profile} profile (declare one in the manifest)`,
+      );
+    }
+    const project = String(source.options?.project).trim();
+    const result = await adapter.trace({ project, symbol, direction, depth });
+    return { adapter: source.adapter, sourceId: source.id, project, symbol, direction, depth, result };
+  }
+
+  /** Delegate a documentation lookup to the configured library docs adapter (neuledge/context). */
+  async docs(input: {
+    library: string;
+    topic: string;
+    version?: string;
+    limit?: number;
+    budgetTokens?: number;
+  }): Promise<DocsResponse> {
+    const library = input.library.trim().toLowerCase();
+    const topic = input.topic.trim();
+    if (!library || !topic) throw new Error("context_docs requires library and topic");
+    const limit = Math.min(10, Math.max(1, input.limit ?? 3));
+    const budgetTokens = Math.max(0, input.budgetTokens ?? 2000);
+    const adapter = this.libraryDocs;
+    const sources = adapter
+      ? this.visibleAdapterSources("library_docs").filter((source) => source.adapter === adapter.name)
+      : [];
+    if (!adapter || sources.length === 0) {
+      throw new Error(`No wired library_docs adapter is available for the ${this.profile} profile`);
+    }
+    let unrestricted = false;
+    const allowed = new Set<string>();
+    for (const source of sources) {
+      const libraries = Array.isArray(source.options?.libraries)
+        ? source.options.libraries.filter((item): item is string => typeof item === "string").map((item) => item.toLowerCase())
+        : [];
+      if (libraries.length === 0) unrestricted = true;
+      else for (const item of libraries) allowed.add(item);
+    }
+    if (!unrestricted && allowed.size > 0 && !allowed.has(library)) {
+      throw new Error(`Library "${library}" is not declared for the library_docs adapter. Allowed: ${[...allowed].sort().join(", ")}`);
+    }
+    const answer = await adapter.query({ library, ...(input.version ? { version: input.version } : {}), topic });
+    const withTokens = answer.results.slice(0, limit).map((hit) => ({ ...hit, tokens: estimateTokens(hit.content) }));
+    const kept = trimToBudget(withTokens, budgetTokens).map(({ tokens: _tokens, ...hit }) => hit);
+    return {
+      adapter: sources[0]!.adapter,
+      sourceId: sources[0]!.id,
+      library: answer.library,
+      ...(answer.version ? { version: answer.version } : {}),
+      topic,
+      results: kept,
+      tokensUsed: kept.reduce((sum, hit) => sum + estimateTokens(hit.content), 0),
+      notes: kept.length === 0 ? ["no documentation matched"] : [],
+    };
   }
 
   close(): Promise<void> {
@@ -448,7 +552,12 @@ export class ContextRouter {
         visibility: source.visibility,
         mode: isIndexedSource(source) ? ("indexed" as const) : ("adapter" as const),
         ...(source.kind === "library_docs" || source.kind === "public_code" || source.kind === "code_graph"
-          ? { adapter: source.adapter }
+          ? {
+              adapter: source.adapter,
+              wired:
+                (source.kind === "library_docs" && this.hasAdapter("library_docs")) ||
+                (source.kind === "code_graph" && this.hasAdapter("code_graph")),
+            }
           : {}),
       }));
     return {

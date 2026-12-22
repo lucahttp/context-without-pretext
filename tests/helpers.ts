@@ -3,9 +3,59 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import { openContextRouter } from "../src/compose.js";
-import type { WebFetcher } from "../src/core/ports.js";
+import type { CodeGraphAdapter, LibraryDocsAdapter, WebFetcher } from "../src/core/ports.js";
 import type { ContextRouter } from "../src/core/router.js";
-import type { Profile } from "../src/core/types.js";
+import type { DocsHit, Profile, TraceDirection } from "../src/core/types.js";
+
+export class FakeCodeGraph implements CodeGraphAdapter {
+  readonly name = "codebase-memory-mcp";
+  readonly calls: Array<{ project: string; symbol: string; direction: TraceDirection; depth: number }> = [];
+
+  async trace(input: { project: string; symbol: string; direction: TraceDirection; depth: number }): Promise<unknown> {
+    this.calls.push(input);
+    return {
+      function: input.symbol,
+      direction: input.direction,
+      project: input.project,
+      callers: [{ name: "search", hop: 1 }],
+    };
+  }
+}
+
+export class FakeLibraryDocs implements LibraryDocsAdapter {
+  readonly name = "neuledge-context";
+  readonly calls: Array<{ library: string; topic: string; version?: string }> = [];
+
+  constructor(
+    private readonly pages: Record<string, DocsHit[]> = {
+      zod: [
+        {
+          title: "Migration guide > z.coerce updates",
+          content: "The input type of all z.coerce schemas is now unknown. ".repeat(10).trim(),
+          source: "packages/docs/content/v4/changelog.mdx",
+        },
+        {
+          title: "Defining schemas > Primitives",
+          content: "Use z.coerce.string() to coerce input values. ".repeat(10).trim(),
+          source: "packages/docs/content/api.mdx",
+        },
+      ],
+    },
+  ) {}
+
+  async query(input: {
+    library: string;
+    topic: string;
+    version?: string;
+  }): Promise<{ library: string; version?: string; results: DocsHit[] }> {
+    this.calls.push(input);
+    return {
+      library: `${input.library}@4.6.7`,
+      version: "4.6.7",
+      results: this.pages[input.library] ?? [],
+    };
+  }
+}
 
 export class FakeWebFetcher implements WebFetcher {
   readonly name = "fake-web";
@@ -105,7 +155,14 @@ export function defaultManifest(overrides: Record<string, unknown> = {}): Record
         ttlDays: 7,
         urls: ["https://example.test/guide", "https://example.test/other"],
       },
-      { id: "graph", kind: "code_graph", visibility: "private", adapter: "codebase-memory-mcp" },
+      { id: "graph", kind: "code_graph", visibility: "private", adapter: "codebase-memory-mcp", project: "router-tests" },
+      {
+        id: "libs",
+        kind: "library_docs",
+        visibility: "public",
+        adapter: "neuledge-context",
+        libraries: ["zod"],
+      },
     ],
     ...overrides,
   };
@@ -119,7 +176,16 @@ export interface TestProject {
   clock: { now: () => Date; advance: (ms: number) => void };
   write(relPath: string, content: string): Promise<void>;
   writeManifest(manifest: unknown, fileName?: string): Promise<string>;
-  open(profile?: Profile, extra?: { manifestPath?: string; webFetcher?: WebFetcher | null; k?: number }): Promise<ContextRouter>;
+  open(
+    profile?: Profile,
+    extra?: {
+      manifestPath?: string;
+      webFetcher?: WebFetcher | null;
+      codeGraph?: CodeGraphAdapter;
+      libraryDocs?: LibraryDocsAdapter;
+      rootDir?: string;
+    },
+  ): Promise<ContextRouter>;
 }
 
 export async function createTestProject(options: {
@@ -159,6 +225,9 @@ export async function createTestProject(options: {
         dbPath,
         profile,
         webFetcher: extra.webFetcher === undefined ? fetcher : extra.webFetcher,
+        ...(extra.codeGraph ? { codeGraph: extra.codeGraph } : {}),
+        ...(extra.libraryDocs ? { libraryDocs: extra.libraryDocs } : {}),
+        ...(extra.rootDir ? { rootDir: extra.rootDir } : {}),
         now: clock.now,
       });
       return router;

@@ -3,13 +3,15 @@ export type Profile = "private" | "public";
 export type IndexedKind = "memory" | "web";
 export type SourceKind = IndexedKind | "library_docs" | "public_code" | "code_graph";
 
+export type PoolingMode = "mean" | "cls" | "none" | "first_token" | "eos" | "last_token";
+
 export interface EmbeddingConfig {
   provider: "transformers" | "hash";
   model: string;
   dims: number;
   dtype?: string;
   normalize?: boolean;
-  pooling?: "mean" | "cls" | "none";
+  pooling?: PoolingMode;
   queryPrefix?: string;
   passagePrefix?: string;
 }
@@ -149,6 +151,35 @@ export interface SearchResponse {
   notes: string[];
 }
 
+export type TraceDirection = "inbound" | "outbound" | "both";
+
+export interface TraceResponse {
+  adapter: string;
+  sourceId: string;
+  project: string;
+  symbol: string;
+  direction: TraceDirection;
+  depth: number;
+  result: unknown;
+}
+
+export interface DocsHit {
+  title: string;
+  content: string;
+  source?: string;
+}
+
+export interface DocsResponse {
+  adapter: string;
+  sourceId: string;
+  library: string;
+  version?: string;
+  topic: string;
+  results: DocsHit[];
+  tokensUsed: number;
+  notes: string[];
+}
+
 export interface PendingSource {
   sourceId: string;
   kind: SourceKind;
@@ -195,6 +226,7 @@ export interface HealthReport {
     visibility: Visibility;
     mode: "indexed" | "adapter";
     adapter?: string;
+    wired?: boolean;
   }>;
   pending: PendingSource[];
   stale: Array<{ path: string; fetchedAt: string; ttlDays: number }>;

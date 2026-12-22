@@ -3,13 +3,17 @@ version: 1
 project: context-router
 
 embedding:
+  # Best MRR in eval/bakeoff-results.json (hit@5 20/20, MRR 0.829 on 20 EN + ES questions). Apache-2.0, 768 dims, ~314 MB q8.
+  # Lighter alternative: Xenova/paraphrase-multilingual-MiniLM-L12-v2 (384 dims, ~118 MB, mean pooling, no prefixes).
   provider: transformers
-  model: Xenova/all-MiniLM-L6-v2 # tiny English model (512 tokens, 384 dims). Swap for a multilingual model when needed.
+  model: onnx-community/embeddinggemma-2-ONNX
   dtype: q8
-  dims: 384
+  dims: 768
   normalize: true
   pooling: mean
-  # queryPrefix / passagePrefix: optional instruction prefixes for instruction-tuned models.
+  # embeddinggemma-2 is asymmetric: queries carry a task instruction, passages carry title/text labels.
+  queryPrefix: "task: search result | query: "
+  passagePrefix: "title: none | text: "
 
 chunker:
   maxTokens: 384
@@ -37,13 +41,16 @@ sources:
       - https://docs.turso.tech/guides/code-indexing
       - https://docs.firecrawl.dev/quickstarts/firecrawl-local
 
-  # Adapter sources are declared here and delegated to external tools; sync reports them as adapters.
+  # Adapter sources are queried live by the adapters (not indexed here).
   - id: code-graph
     kind: code_graph
     visibility: private
     adapter: codebase-memory-mcp
+    project: context-router-demo # CBM project name: codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-router-demo
 
   - id: library-docs
     kind: library_docs
     visibility: public
     adapter: neuledge-context
+    libraries: [zod] # allow-list; omit to allow any installed package
+    home: .cache/context-home # optional: repo-local ~/.context cache for demos; omit to use your ~/.context packages

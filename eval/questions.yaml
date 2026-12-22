@@ -1,5 +1,6 @@
-# Retrieval eval set. Run `npm run eval` after `npm run sync`.
-# Each question lists gold_paths and/or gold_titles; metrics: hit@k and MRR.
+# Retrieval eval set. Run `npm run eval` after `npm run sync`; run `npm run bakeoff` to compare embedding models.
+# Each question lists gold_paths and/or gold_titles; metrics: hit@k and MRR, overall and split by lang.
+# English questions are marked with lang: en; Spanish ones (written by the SubQ intern as a generic query set) with lang: es.
 questions:
   - id: adr-profile
     query: "public profile write tools visibility"
@@ -32,3 +33,63 @@ questions:
   - id: note-remember
     query: "context_remember private memory folder markdown"
     gold_paths: ["context/notes/welcome.md"]
+
+  - id: es-01
+    lang: es
+    query: "¿El perfil público puede ver fuentes privadas o tiene herramientas de escritura?"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: es-02
+    lang: es
+    query: "Quiero un modo que solo consulte lo que es público y que no me deje modificar nada"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: es-03
+    lang: es
+    query: "¿Se puede borrar el índice derivado y reconstruirlo desde el manifiesto versionado?"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: es-04
+    lang: es
+    query: "Si pierdo la base de datos, ¿cómo la regenero a partir de la configuración que está en el repo?"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: es-05
+    lang: es
+    query: "¿Cómo fusiona la búsqueda híbrida BM25 y vectores con Reciprocal Rank Fusion y pesos?"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: es-06
+    lang: es
+    query: "Mezcla resultados de coincidencia exacta de palabras con los de similitud semántica y ajusta cuánto pesa cada uno"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: es-07
+    lang: es
+    query: "¿Qué forma tiene la clave estable de chunk (sourceId, ruta, secuencia) que se usa para citar resultados?"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: es-08
+    lang: es
+    query: "Cuando cito un fragmento, ¿cómo me aseguro de que el identificador siga apuntando al mismo pedazo de texto aunque cambie el archivo?"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: es-09
+    lang: es
+    query: "¿Las notas privadas que escriben los agentes en markdown se versionan con el repo?"
+    gold_paths: ["context/notes/welcome.md"]
+
+  - id: es-10
+    lang: es
+    query: "Lo que anota el asistente queda guardado como texto plano y se commitea junto con el proyecto, ¿no?"
+    gold_paths: ["context/notes/welcome.md"]
+
+  - id: es-11
+    lang: es
+    query: "¿Las fuentes adapter delegan el grafo de código y la documentación de librerías a herramientas externas?"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: es-12
+    lang: es
+    query: "Para entender el código y las APIs de terceros, ¿el sistema se apoya en otro servidor en lugar de indexarlo todo él?"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]

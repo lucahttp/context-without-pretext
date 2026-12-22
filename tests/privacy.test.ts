@@ -26,7 +26,11 @@ describe("public profile privacy", () => {
     const health = await publicRouter.health();
     expect(Object.keys(health.counts.byVisibility)).toEqual(["public"]);
     expect(health.files.every((file) => file.visibility === "public")).toBe(true);
-    expect(health.declared.map((source) => source.id)).toEqual(["web"]);
+    expect(health.declared.map((source) => source.id)).toEqual(["libs", "web"]);
+    expect(health.declared.map((source) => [source.id, source.wired])).toEqual([
+      ["libs", true],
+      ["web", undefined],
+    ]);
     expect(JSON.stringify(health)).not.toContain("context/notes/canary.md");
 
     await expect(publicRouter.remember({ title: "x", content: "y" })).rejects.toThrow(

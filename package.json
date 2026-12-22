@@ -18,6 +18,7 @@
     "dev": "tsx src/cli/index.ts",
     "mcp": "tsx src/mcp/server.ts",
     "eval": "tsx src/cli/index.ts eval",
+    "bakeoff": "tsx src/eval/bakeoff.ts",
     "sync": "tsx src/cli/index.ts sync",
     "health": "tsx src/cli/index.ts health"
   },

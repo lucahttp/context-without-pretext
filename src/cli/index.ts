@@ -8,8 +8,10 @@ const HELP = `context-router - local-first context router MCP
 Usage:
   context-router sync     [--manifest FILE] [--db FILE] [--offline]
   context-router search   <query...> [--scope auto|memory|web] [--limit N] [--budget TOKENS] [--json]
+  context-router docs     <library> <topic...> [--version V] [--limit N] [--budget TOKENS] [--json]
+  context-router trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
   context-router health   [--json]
-  context-router remember --title T --content C [--tag TAG]...
+  context-router remember --title T --content C [--description D] [--tag TAG]...
   context-router serve
   context-router eval     [--questions FILE] [--json]
 
@@ -62,6 +64,9 @@ async function main(): Promise<void> {
       scope: { type: "string" },
       limit: { type: "string" },
       budget: { type: "string" },
+      direction: { type: "string" },
+      depth: { type: "string" },
+      version: { type: "string" },
       title: { type: "string" },
       content: { type: "string" },
       description: { type: "string" },
@@ -127,6 +132,75 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === "docs") {
+    const library = positionals[1];
+    const topic = positionals.slice(2).join(" ").trim();
+    if (!library || !topic) throw new Error("docs requires <library> and <topic>");
+    const limit = values.limit ? Number(values.limit) : undefined;
+    const budgetTokens = values.budget ? Number(values.budget) : undefined;
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit must be a positive integer");
+    if (budgetTokens !== undefined && !Number.isInteger(budgetTokens)) throw new Error("--budget must be an integer");
+    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    try {
+      const response = await router.docs({
+        library,
+        topic,
+        ...(values.version ? { version: values.version } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+        ...(budgetTokens !== undefined ? { budgetTokens } : {}),
+      });
+      if (values.json) {
+        console.log(JSON.stringify(response, null, 2));
+      } else {
+        const label =
+          response.version && !response.library.endsWith(`@${response.version}`)
+            ? `${response.library}@${response.version}`
+            : response.library;
+        console.log(
+          `docs via=${response.adapter} library=${label} results=${response.results.length} tokens=${response.tokensUsed}` +
+            (response.notes.length ? ` notes=${JSON.stringify(response.notes)}` : ""),
+        );
+        response.results.forEach((hit, index) => {
+          const snippet = hit.content.replace(/\s+/g, " ").slice(0, 260);
+          console.log(`[${index + 1}] ${hit.title}${hit.source ? ` (source: ${hit.source})` : ""}`);
+          console.log(`    ${snippet}${hit.content.length > 260 ? "..." : ""}`);
+        });
+      }
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
+  if (command === "trace") {
+    const symbol = positionals.slice(1).join(" ").trim();
+    if (!symbol) throw new Error("trace requires a symbol name");
+    const directionRaw = values.direction ?? "both";
+    if (directionRaw !== "inbound" && directionRaw !== "outbound" && directionRaw !== "both") {
+      throw new Error(`Invalid direction "${directionRaw}": expected inbound, outbound or both`);
+    }
+    const depth = values.depth ? Number(values.depth) : undefined;
+    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    try {
+      const response = await router.trace({
+        symbol,
+        direction: directionRaw,
+        ...(depth !== undefined ? { depth } : {}),
+      });
+      if (values.json) {
+        console.log(JSON.stringify(response, null, 2));
+      } else {
+        console.log(
+          `trace via=${response.adapter} project=${response.project} symbol=${response.symbol} direction=${response.direction} depth=${response.depth}`,
+        );
+        console.log(JSON.stringify(response.result, null, 2));
+      }
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
   if (command === "health") {
     const router = await openContextRouter({ manifestPath, dbPath, profile });
     try {
@@ -145,7 +219,8 @@ async function main(): Promise<void> {
         for (const source of report.declared) {
           console.log(
             `source ${source.id} kind=${source.kind} visibility=${source.visibility} mode=${source.mode}` +
-              (source.adapter ? ` adapter=${source.adapter}` : ""),
+              (source.adapter ? ` adapter=${source.adapter}` : "") +
+              (source.wired !== undefined ? ` wired=${source.wired}` : ""),
           );
         }
       }

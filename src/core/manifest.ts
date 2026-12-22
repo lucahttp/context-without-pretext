@@ -18,13 +18,13 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-const embeddingSchema = z.object({
+export const embeddingSchema = z.object({
   provider: z.enum(["transformers", "hash"]),
   model: z.string().min(1),
   dims: z.number().int().min(1).max(65536),
   dtype: z.string().min(1).optional(),
   normalize: z.boolean().optional(),
-  pooling: z.enum(["mean", "cls", "none"]).optional(),
+  pooling: z.enum(["mean", "cls", "none", "first_token", "eos", "last_token"]).optional(),
   queryPrefix: z.string().optional(),
   passagePrefix: z.string().optional(),
 });
