@@ -7,6 +7,7 @@ Local-first context router MCP. One small server, one committed manifest, one de
 - **Retrieval = hybrid.** BM25 + cosine similarity fused with Reciprocal Rank Fusion, token budget, citations.
 - **Profiles = privacy.** `private` sees everything and can remember notes; `public` only sees `public` sources and has no write tools.
 - **Adapters = structure.** Code graphs, library docs and web fetching stay in their own tools; the manifest declares adapter sources and `sync` reports them as adapters.
+- **Knowledge = OKF.** Memory markdown can be an Open Knowledge Format v0.3 bundle: typed concepts, `index.md` navigation, `log.md` history. The indexer skips reserved files and `context_remember` writes conformant concepts.
 
 ## Quick start
 
@@ -74,6 +75,18 @@ One committed YAML file. See [context.index.yaml](context.index.yaml) for a comp
 
 The manifest hash identifies the recipe. If the manifest changes, `context_health` reports `manifestSynced: false` until the next `sync`; search results carry a staleness note.
 
+## Open Knowledge Format (OKF)
+
+OKF is an open, vendor-neutral format from Google Cloud (announced June 2026 as v0.1; the spec now lives at [open-knowledge-format/open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format) and is at v0.3). A bundle is a directory of markdown files with YAML frontmatter: every non-reserved `.md` file with a non-empty `type` is a concept; `index.md` (navigation) and `log.md` (history) are reserved; frontmatter may carry `title`, `description`, `tags`, `generated`, `verified`, `status`, `stale_after`, `superseded_by`; links form a graph.
+
+OKF is the content layer; `context.index.yaml` is the retrieval recipe. They complement each other:
+
+- `docs/` and `context/notes/` in this repository are OKF v0.3 bundles (`index.md` with `okf_version: "0.3"`).
+- `sync` parses YAML frontmatter, uses `title` as the document title, and skips `index.md`/`log.md` inside an OKF bundle. Outside a bundle those filenames index normally.
+- `context_remember` writes an OKF concept (`type: Note`, `title`, `description`, `tags`, `generated: { by: "agent:context-router", at }`).
+- `tests/okf.test.ts` checks both bundles for conformance.
+- OKF does not define storage, retrieval, embeddings, token budgets or access control. Visibility stays ours (`visibility` + server profiles). Trust tiers, `stale_after` and attested computations are accepted in frontmatter but not surfaced by the router yet.
+
 ## How sync works
 
 1. Acquires a cross-process lock (`<db>.lock`, stale after 10 minutes) and serializes in-process calls.
@@ -104,11 +117,12 @@ eval/            questions.yaml for `npm run eval`
 - No reranker, no embedding-model bake-off in CI (run your own eval set with each candidate).
 - Token counts are estimated (~4 chars per token), not tokenizer-exact.
 - The default example model `Xenova/all-MiniLM-L6-v2` is tiny and English-centric; for Spanish notes pick a multilingual ONNX model and set `queryPrefix`/`passagePrefix` if the model card asks for them.
+- OKF trust fields (`verified`, `stale_after`, `status`), links and attested computations are not indexed or surfaced yet.
 
 ## Development
 
 ```bash
-npm test            # 27 tests, < 2s
+npm test            # 32 tests, < 2s
 npm run typecheck
 npm run build
 ```

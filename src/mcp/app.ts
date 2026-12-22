@@ -102,6 +102,7 @@ export function createMcpServer(router: ContextRouter): McpServer {
         inputSchema: {
           title: z.string().min(1).max(160),
           content: z.string().min(1),
+          description: z.string().max(300).optional().describe("One-line OKF summary; derived from content when omitted"),
           tags: z.array(z.string().min(1)).max(12).optional(),
         },
       },
@@ -111,6 +112,7 @@ export function createMcpServer(router: ContextRouter): McpServer {
             await router.remember({
               title: args.title,
               content: args.content,
+              ...(args.description ? { description: args.description } : {}),
               ...(args.tags ? { tags: args.tags } : {}),
             }),
           );

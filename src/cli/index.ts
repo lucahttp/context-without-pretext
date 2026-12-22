@@ -64,6 +64,7 @@ async function main(): Promise<void> {
       budget: { type: "string" },
       title: { type: "string" },
       content: { type: "string" },
+      description: { type: "string" },
       tag: { type: "string", multiple: true },
       questions: { type: "string" },
       "min-hit": { type: "string" },
@@ -161,6 +162,7 @@ async function main(): Promise<void> {
       const result = await router.remember({
         title: values.title,
         content: values.content,
+        ...(values.description ? { description: values.description } : {}),
         ...(values.tag?.length ? { tags: values.tag } : {}),
       });
       console.log(JSON.stringify(result, null, 2));

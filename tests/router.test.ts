@@ -1,6 +1,7 @@
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseFrontmatter } from "../src/core/chunking.js";
 import { createTestProject, defaultManifest } from "./helpers.js";
 
 describe("ContextRouter sync", () => {
@@ -116,6 +117,29 @@ describe("ContextRouter sync", () => {
     await router.close();
   });
 
+  it("skips index.md and log.md inside OKF bundles, but indexes them outside bundles", async () => {
+    const project = await createTestProject({
+      files: {
+        "docs/index.md": '---\nokf_version: "0.3"\ntitle: Docs\n---\n\n# Docs\n\n* [Concept](concept.md) - A typed concept.\n',
+        "docs/concept.md": "---\ntype: Note\ntitle: Bundle concept\n---\n\n# Bundle concept\n\nInside an OKF bundle, uniqueokfterm lives here.\n",
+        "docs/log.md": "# Directory Update Log\n\n## 2026-12-22\n* **Creation**: uniqueokflogterm.\n",
+        "notes/index.md": "# Plain docs index\n\nNot an OKF bundle, so uniqueplainindexterm is indexed normally.\n",
+      },
+      manifest: defaultManifest({
+        sources: [{ id: "memory", kind: "memory", visibility: "private", paths: ["docs/**/*.md", "notes/**/*.md"] }],
+      }),
+    });
+    const router = await project.open();
+    const report = await router.sync();
+    expect(report.indexedFiles).toBe(2); // docs/concept.md + notes/index.md
+    const health = await router.health();
+    expect(health.files.map((file) => file.path)).toEqual(["docs/concept.md", "notes/index.md"]);
+    expect((await router.search({ query: "uniqueokfterm" })).hits.some((hit) => hit.path === "docs/concept.md")).toBe(true);
+    expect((await router.search({ query: "uniqueplainindexterm" })).hits.some((hit) => hit.path === "notes/index.md")).toBe(true);
+    expect((await router.search({ query: "uniqueokflogterm" })).hits.some((hit) => hit.path.startsWith("docs/"))).toBe(false);
+    await router.close();
+  });
+
   it("drops and rebuilds the derived index when the embedding recipe changes", async () => {
     const project = await createTestProject();
     const router = await project.open();
@@ -173,7 +197,7 @@ describe("ContextRouter search and memory", () => {
     await router.close();
   });
 
-  it("remember writes a markdown note, indexes it and is searchable", async () => {
+  it("remember writes an OKF concept, indexes it and is searchable", async () => {
     const project = await createTestProject();
     const router = await project.open();
     await router.sync();
@@ -184,6 +208,15 @@ describe("ContextRouter search and memory", () => {
     });
     expect(saved.file).toMatch(/^context\/notes\/\d{8}-\d{6}-decision-de-cache\.md$/);
     expect(saved.indexed).toBe(true);
+    const written = await readFile(join(project.dir, saved.file), "utf8");
+    const { data } = parseFrontmatter(written);
+    expect(data.type).toBe("Note");
+    expect(data.title).toBe("Decisión de caché");
+    expect(typeof data.description).toBe("string");
+    expect(data.tags).toEqual(["decision"]);
+    expect((data.generated as { by: string }).by).toBe("agent:context-router");
+    expect((data.generated as { at: string }).at).toMatch(/^2026-12-22T/);
+    expect(written).toContain("wombat para invalidar");
     const found = await router.search({ query: "wombat" });
     expect(found.hits[0]?.path).toBe(saved.file);
     expect(found.hits[0]?.visibility).toBe("private");

@@ -1,3 +1,11 @@
+---
+type: Reference
+title: Glossary
+description: "Shared vocabulary for the context router: manifest, derived index, source kinds, visibility profiles, RRF and chunks."
+tags: [reference, vocabulary]
+generated: { by: "agent:context-router", at: "2026-12-22T00:00:00Z" }
+---
+
 # Glossary
 
 ## Manifest

@@ -1,17 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { chunkMarkdown, estimateTokens, parseFrontmatter } from "../src/core/chunking.js";
+import {
+  chunkMarkdown,
+  estimateTokens,
+  frontmatterString,
+  isOkfConcept,
+  okfVersion,
+  parseFrontmatter,
+} from "../src/core/chunking.js";
 
 const CFG = { maxTokens: 60, overlapTokens: 10 };
 
 describe("parseFrontmatter", () => {
-  it("extracts title and body", () => {
-    const parsed = parseFrontmatter('---\ntitle: "Hello world"\ntags: [a]\n---\n\n# Body\n');
-    expect(parsed.title).toBe("Hello world");
+  it("extracts YAML frontmatter data and body", () => {
+    const parsed = parseFrontmatter(
+      '---\ntitle: "Hello world"\ntags: [a, b]\ngenerated: { by: "agent:x", at: "2026-12-22T00:00:00Z" }\n---\n\n# Body\n',
+    );
+    expect(parsed.data.title).toBe("Hello world");
+    expect(parsed.data.tags).toEqual(["a", "b"]);
+    expect((parsed.data.generated as { by: string }).by).toBe("agent:x");
     expect(parsed.body.trim()).toBe("# Body");
   });
 
   it("keeps documents without frontmatter intact", () => {
     expect(parseFrontmatter("# Title\n\ntext").body).toBe("# Title\n\ntext");
+  });
+
+  it("treats invalid or non-mapping frontmatter as no frontmatter", () => {
+    const broken = "---\ntitle: [unclosed\n---\n\nBody\n";
+    expect(parseFrontmatter(broken).data).toEqual({});
+    expect(parseFrontmatter(broken).body).toBe(broken);
+    const list = "---\n- a\n- b\n---\n\nBody\n";
+    expect(parseFrontmatter(list).data).toEqual({});
+  });
+});
+
+describe("OKF helpers", () => {
+  it("reads okf_version and concept type from frontmatter", () => {
+    const index = '---\nokf_version: "0.3"\ntitle: Docs\n---\n\n# Docs\n';
+    expect(okfVersion(index)).toBe("0.3");
+    expect(isOkfConcept(index)).toBe(false);
+    expect(isOkfConcept('---\ntype: Note\ntitle: X\n---\n\nBody\n')).toBe(true);
+    expect(frontmatterString({ title: 42 }, "title")).toBe("42");
+    expect(frontmatterString({ title: "   " }, "title")).toBeUndefined();
   });
 });
 

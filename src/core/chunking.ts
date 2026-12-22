@@ -1,3 +1,4 @@
+import { parse as parseYaml } from "yaml";
 import type { ChunkDraft, ChunkerConfig } from "./types.js";
 
 /** Cheap token estimate: ~4 characters per token, +- for EN/ES prose. Good enough for budgets. */
@@ -5,16 +6,45 @@ export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
-export function parseFrontmatter(markdown: string): { title?: string; body: string } {
+export interface Frontmatter {
+  data: Record<string, unknown>;
+  body: string;
+}
+
+/**
+ * Parse YAML frontmatter (OKF concepts and plain markdown notes alike).
+ * Tolerant by design: invalid YAML or non-mapping frontmatter is treated as no frontmatter.
+ */
+export function parseFrontmatter(markdown: string): Frontmatter {
   const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(markdown);
-  if (!match) return { body: markdown };
-  const block = match[1] ?? "";
-  const titleMatch = /^title:\s*(.+?)\s*$/m.exec(block);
-  const rawTitle = titleMatch?.[1]?.trim().replace(/^["']|["']$/g, "");
-  return {
-    ...(rawTitle ? { title: rawTitle } : {}),
-    body: markdown.slice(match[0].length),
-  };
+  if (!match) return { data: {}, body: markdown };
+  try {
+    const parsed: unknown = parseYaml(match[1] ?? "");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { data: {}, body: markdown };
+    }
+    return { data: parsed as Record<string, unknown>, body: markdown.slice(match[0].length) };
+  } catch {
+    return { data: {}, body: markdown };
+  }
+}
+
+/** Read a non-empty string (or number) scalar from frontmatter. */
+export function frontmatterString(data: Record<string, unknown>, key: string): string | undefined {
+  const value = data[key];
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number") return String(value);
+  return undefined;
+}
+
+/** OKF bundle roots declare okf_version in their index.md frontmatter. */
+export function okfVersion(markdown: string): string | undefined {
+  return frontmatterString(parseFrontmatter(markdown).data, "okf_version");
+}
+
+/** An OKF concept is a non-reserved markdown file whose frontmatter has a non-empty type. */
+export function isOkfConcept(markdown: string): boolean {
+  return frontmatterString(parseFrontmatter(markdown).data, "type") !== undefined;
 }
 
 interface Section {
@@ -41,8 +71,8 @@ function splitSections(body: string): Section[] {
 }
 
 export function chunkMarkdown(markdown: string, cfg: ChunkerConfig, fallbackTitle: string): ChunkDraft[] {
-  const { title: frontTitle, body } = parseFrontmatter(markdown);
-  const docTitle = frontTitle ?? fallbackTitle;
+  const { data, body } = parseFrontmatter(markdown);
+  const docTitle = frontmatterString(data, "title") ?? fallbackTitle;
   const sections = splitSections(body).filter((section) => section.text.trim().length > 0);
   const drafts: ChunkDraft[] = [];
   const maxChars = cfg.maxTokens * 4;

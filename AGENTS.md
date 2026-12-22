@@ -14,3 +14,4 @@ Principles: question every requirement, remove what can be removed, simplify, ke
 8. Small functions, explicit names, no clever abstractions. Delete dead code instead of commenting it out.
 9. When you add a source kind, add an adapter port first, a fake for tests second, the real adapter last.
 10. Measure before optimizing. The bottleneck is embedding, not TypeScript. Reach for native code only with numbers.
+11. Memory markdown (`docs/`, `context/notes/`) follows OKF v0.3: non-reserved concepts need frontmatter with a non-empty `type`; `index.md` and `log.md` are reserved. Keep `tests/okf.test.ts` green; `context_remember` writes conformant concepts.

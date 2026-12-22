@@ -1,7 +1,8 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { glob } from "tinyglobby";
-import { chunkMarkdown } from "./chunking.js";
+import { stringify as yamlStringify } from "yaml";
+import { chunkMarkdown, okfVersion } from "./chunking.js";
 import { sha256Hex } from "./hashing.js";
 import { acquireLock } from "./lock.js";
 import type { Embedder, Store, WebFetcher } from "./ports.js";
@@ -122,9 +123,31 @@ export class ContextRouter {
             ignore: MEMORY_IGNORE,
           });
           const paths = [...new Set(matched.map((p) => p.replace(/\\/g, "/")))].sort();
+          const rawByPath = new Map<string, Buffer>();
+          const bundleRoots: string[] = [];
           for (const relPath of paths) {
-            declaredPaths.add(relPath);
             const raw = await readFile(join(this.rootDir, relPath));
+            rawByPath.set(relPath, raw);
+            if (relPath === "index.md" || relPath.endsWith("/index.md")) {
+              if (okfVersion(raw.toString("utf8"))) {
+                bundleRoots.push(relPath === "index.md" ? "" : relPath.slice(0, -"/index.md".length));
+              }
+            }
+          }
+          // OKF reserves index.md (navigation) and log.md (history) inside a bundle: they are not concepts.
+          const isReserved = (relPath: string): boolean => {
+            const base = basename(relPath);
+            if (base !== "index.md" && base !== "log.md") return false;
+            return bundleRoots.some((root) => root === "" || relPath.startsWith(`${root}/`));
+          };
+          for (const relPath of paths) {
+            if (isReserved(relPath)) {
+              skippedFiles += 1;
+              continue;
+            }
+            declaredPaths.add(relPath);
+            const raw = rawByPath.get(relPath);
+            if (!raw) continue;
             const hash = sha256Hex(raw);
             const existing = await this.store.getFile(relPath);
             if (
@@ -343,8 +366,13 @@ export class ContextRouter {
     return { profile: this.profile, query, hits: trimmed, tokensUsed, notes };
   }
 
-  /** Save a private markdown note under context/notes/ and index it. Disabled in the public profile. */
-  async remember(input: { title: string; content: string; tags?: string[] }): Promise<{ file: string; indexed: boolean }> {
+  /** Save a private OKF concept under context/notes/ and index it. Disabled in the public profile. */
+  async remember(input: {
+    title: string;
+    content: string;
+    description?: string;
+    tags?: string[];
+  }): Promise<{ file: string; indexed: boolean }> {
     if (this.profile === "public") {
       throw new Error("context_remember is disabled in the public profile");
     }
@@ -369,8 +397,16 @@ export class ContextRouter {
         break;
       }
     }
-    const tags = input.tags?.length ? `tags: [${input.tags.map((tag) => JSON.stringify(tag)).join(", ")}]\n` : "";
-    const markdown = `---\ntitle: ${JSON.stringify(input.title)}\ndate: ${now.toISOString()}\n${tags}---\n\n${input.content.trim()}\n`;
+    const plain = input.content.replace(/\s+/g, " ").trim();
+    const description = (input.description?.trim() || (plain.length > 160 ? `${plain.slice(0, 157)}...` : plain)).trim();
+    const frontmatter: Record<string, unknown> = {
+      type: "Note",
+      title: input.title,
+      ...(description ? { description } : {}),
+      ...(input.tags?.length ? { tags: input.tags } : {}),
+      generated: { by: "agent:context-router", at: now.toISOString() },
+    };
+    const markdown = `---\n${yamlStringify(frontmatter).trimEnd()}\n---\n\n${input.content.trim()}\n`;
     await writeFile(join(this.rootDir, relPath), markdown, "utf8");
     await this.sync();
     const file = await this.store.getFile(relPath);
