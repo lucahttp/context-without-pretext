@@ -1,9 +1,7 @@
 ---
 type: Note
-title: "GitHub Copilot CLI: sandbox local, cloud y Docker Sandboxes"
-description: "# GitHub Copilot CLI: sandbox local, cloud y Docker Sandboxes No
-  hay flag nativo para correr Copilot CLI dentro de Docker. Hay tres capas: 1)
-  /sandbox local ..."
+title: "GitHub Copilot CLI: sandbox local, cloud, imagen oficial de contenedor y Docker Sandboxes"
+description: "Cuatro capas de Copilot CLI: /sandbox local (MXC), --cloud, imagen oficial ghcr.io/github/copilot-cli como servidor headless del SDK, y Docker Sandboxes (microVM)."
 tags:
   - copilot-cli
   - github
@@ -15,9 +13,9 @@ generated:
   at: 2026-12-22T03:36:18.990Z
 ---
 
-# GitHub Copilot CLI: sandbox local, cloud y Docker Sandboxes
+# GitHub Copilot CLI: sandbox local, cloud, imagen oficial de contenedor y Docker Sandboxes
 
-No hay flag nativo para correr Copilot CLI dentro de Docker. Hay tres capas:
+Copilot CLI tiene cuatro capas (más imágenes comunitarias): /sandbox local, --cloud, la imagen oficial de contenedor ghcr.io/github/copilot-cli como servidor headless del Copilot SDK, y Docker Sandboxes (sbx run copilot).
 
 1) /sandbox local (GA 7-oct-2026): aislamiento a nivel SO vía Microsoft MXC (Seatbelt en macOS 15+, bubblewrap en Linux, ProcessContainer en Windows 11 25H2+). Apagado por defecto; /sandbox enable lo persiste en ~/.copilot/settings.json; copilot --sandbox -p lo activa por sesión. Aísla comandos de shell, búsqueda de archivos y, por defecto, MCP locales y LSP. Los MCP remotos NUNCA se sandboxean y las file tools nativas de Copilot corren fuera del sandbox del SO (política best-effort). Filesystem: RW en cwd y .git, RO resto del repo, sin home. Red: internet y red local ON por defecto; reglas allow/deny por hostname/IP/CIDR con proxy local (forzado en macOS/Linux; en Windows depende de que el programa respete el proxy); en Linux bubblewrap no aísla red local de procesos hijos. Credenciales: Git/gh y variables enmascaradas usan placeholders; el proxy inyecta el valor real solo hacia hosts HTTPS aprobados; no oculta archivos de credenciales, otras env vars ni auth de MCP remoto. Bypass por comando permitido por defecto (desactivable con sandbox.allowBypass=false). Sin cuotas de CPU/RAM/disco/tiempo: higiene local, no espacio medido.
 
@@ -27,4 +25,6 @@ No hay flag nativo para correr Copilot CLI dentro de Docker. Hay tres capas:
 
 Allowlist de tools de Copilot CLI (independiente del sandbox): --allow-tool / --deny-tool con sintaxis 'MCP_SERVER(tool_name)' o 'shell(git commit)'; patrón --allow-all-tools --deny-tool='shell(rm)' --deny-tool='MyMCP(delete_issue)'. MCP se configura en ~/.copilot/mcp-config.json, .mcp.json o .github/mcp.json. Son permisos, no metering.
 
-Veredicto: para probar hoy usar Docker Sandboxes + --static-mcp + Locked Down; para tareas largas copilot --cloud; para multi-tenant con presupuesto propio, ir a microVM gestionada/self-hosted.
+4) Imagen oficial de contenedor (github.com/github/copilot-cli/tree/main/container, publicada como ghcr.io/github/copilot-cli para amd64/arm64 por cada release; la doc de backend-services está desactualizada y todavía dice que no existe): NO es para terminal interactiva; corre Copilot CLI como servidor headless para clientes del Copilot SDK. Debian trixie-slim + ca-certificates + openssl + solo el binario copilot verificado por SHA256; usuario no-root copilot uid 10001; HOME=/home/copilot; WORKDIR /home/copilot/workspace; COPILOT_PORT=4321; COPILOT_AUTO_UPDATE=false. Entrypoint: copilot --headless --no-auto-update --host 0.0.0.0 --port "$COPILOT_PORT" "$@". Transporte JSON-RPC 2.0 sobre TCP plano (sin TLS). Exige COPILOT_CONNECTION_TOKEN (secreto compartido; rechaza valores con forma de token GitHub); COPILOT_CONNECTION_TOKEN_GENERATE=true lo genera y lo imprime en logs (solo prueba local). Identidad GitHub: por sesión con github:{token} o server-wide vía COPILOT_GITHUB_TOKEN/GH_TOKEN/GITHUB_TOKEN. Correr con -p 127.0.0.1:4321:4321, montar workspace y /home/copilot/.copilot (escribibles por uid 10001). No trae node/npx/python/git/curl: MCPs stdio requieren imagen derivada; preferir MCP HTTP. El backend con SDK crea sesiones con mcpServers (http/sse o local stdio con tools: ["*"] | lista | []), disabledMcpServers, availableTools/excludedTools con patrones builtin:*, mcp:*, mcp:<server>-<tool>, custom:*, mode:"empty" (obligatorio en servidor compartido; copilot-cli expone el SO ambiente), sessionIdleTimeoutSeconds, sessionFs y opcionalmente sandboxConfig (sandboxMcpServers, allowOutbound) antes de lanzar MCPs. Tools custom corren en el backend; MCP locales y builtin corren dentro del contenedor como uid 10001. El connectionToken solo autoriza la conexión, no la propiedad de sesiones: el backend autentica y verifica dueño. Sin límites de recursos/red propios: usar --cpus/--memory/--pids-limit/mounts RO o K8s resources+NetworkPolicy, o microVM; un contenedor por tenant no confiable. Sin idle timeout por defecto (--session-idle-timeout); proceso único.
+
+Veredicto: para probar hoy usar Docker Sandboxes + --static-mcp + Locked Down; para tareas largas copilot --cloud; para Copilot como motor de una app propia con MCPs y tools medidas por sesión, imagen oficial headless + backend SDK en mode:"empty" dentro de un runtime que ponga límites, red y aislamiento por tenant (Docker/K8s/microVM), o Docker Sandboxes si querés CLI interactivo en microVM.
