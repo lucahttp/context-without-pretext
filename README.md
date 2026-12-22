@@ -310,7 +310,7 @@ Implementation notes: `pipeline("text-classification")` is not used; single-logi
 | + `bge-reranker-v2-m3` q8, topN 20 (default) | **32/32 (100.0%)** | **0.851** | 14/14 (MRR 0.871) | 18/18 (MRR 0.835) |
 | + `bge-reranker-v2-m3` q8, topN 10 | 31/32 (96.9%) | 0.844 | 14/14 | 17/18 |
 
-Reranking is CPU-bound: on the development machine a 32-question eval takes ~198 s with topN 20 (~6 s/query including one model load) versus ~88 s with topN 10 (~2.7 s/query); RRF-only is instant. Lower `topN` or delete `index.rerank` when latency matters. At the time of writing the repository's own index holds 45 files / 338 chunks (code 236, memory 71, web 31).
+Reranking is CPU-bound: on the development machine a 32-question eval takes ~198 s with topN 20 (~6 s/query including one model load) versus ~88 s with topN 10 (~2.7 s/query); RRF-only is instant. Lower `topN` or delete `index.rerank` when latency matters. At the time of writing the repository's own index holds 47 files / 357 chunks (code 251, memory 75, web 31).
 
 What is **not** measured here: pass@k on generated answers, nDCG@10, p95 latency, cross-project generalisation, or a head-to-head benchmark against the prior-art projects above. Privacy is checked with canary tests ([tests/privacy.test.ts](tests/privacy.test.ts) verifies that private markers never appear in SQL results, core search, MCP public surface, reranker input or public adapters), not as a measured leak rate.
 
