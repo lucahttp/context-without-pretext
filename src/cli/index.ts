@@ -1,11 +1,14 @@
 #!/usr/bin/env node
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_DB, DEFAULT_MANIFEST, openContextRouter } from "../compose.js";
+import { writeStarterManifest } from "../core/starter.js";
 import { errorMessage, type IndexedKind, type Profile, type SearchResponse } from "../core/types.js";
 
 const HELP = `context-router - local-first context router MCP
 
 Usage:
+  context-router init     [--force] [--manifest FILE]
   context-router sync     [--manifest FILE] [--db FILE] [--offline]
   context-router search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
   context-router docs     <library> <topic...> [--version V] [--limit N] [--budget TOKENS] [--json]
@@ -17,9 +20,11 @@ Usage:
 
 Options:
   --manifest FILE   Manifest path (default: ${DEFAULT_MANIFEST}; env CONTEXT_MANIFEST)
+                    If the default manifest is missing, a built-in starter manifest is used until you run init.
   --db FILE         Derived index path (default: ${DEFAULT_DB}; env CONTEXT_DB)
   --profile NAME    private (default; full access) or public (read-only, public sources only)
   --offline         Disable remote fetching during sync
+  --force           With init: overwrite an existing manifest
   --json            Machine-readable output
 `;
 
@@ -63,6 +68,7 @@ async function main(): Promise<void> {
       profile: { type: "string" },
       json: { type: "boolean", default: false },
       offline: { type: "boolean", default: false },
+      force: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       scope: { type: "string" },
       "include-deprecated": { type: "boolean", default: false },
@@ -87,11 +93,29 @@ async function main(): Promise<void> {
     return;
   }
   const profile = parseProfile(values.profile);
-  const manifestPath = values.manifest ?? process.env.CONTEXT_MANIFEST ?? DEFAULT_MANIFEST;
+  const manifestPath = values.manifest ?? process.env.CONTEXT_MANIFEST;
+  const manifestOption = manifestPath ? { manifestPath } : {};
   const dbPath = values.db ?? process.env.CONTEXT_DB ?? DEFAULT_DB;
 
+  if (command === "init") {
+    const target = resolve(manifestPath ?? DEFAULT_MANIFEST);
+    const result = await writeStarterManifest(target, { force: values.force });
+    if (values.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else if (result.written) {
+      console.log(`wrote starter manifest to ${result.path}`);
+      console.log("Edit sources and embedding to fit this repo, then run `context-router sync` (or call context_sync).");
+    } else {
+      console.log(`manifest already exists at ${result.path} (use --force to overwrite)`);
+    }
+    return;
+  }
+
   if (command === "sync") {
-    const router = await openContextRouter({ manifestPath, dbPath, profile, webFetcher: values.offline ? null : undefined });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile, webFetcher: values.offline ? null : undefined });
+    if (router.manifestSource === "starter") {
+      console.error("using the built-in starter manifest; run `context-router init` to write context.index.yaml");
+    }
     try {
       const report = await router.sync();
       if (values.json) {
@@ -121,7 +145,7 @@ async function main(): Promise<void> {
     const budgetTokens = values.budget ? Number(values.budget) : undefined;
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit must be a positive integer");
     if (budgetTokens !== undefined && !Number.isInteger(budgetTokens)) throw new Error("--budget must be an integer");
-    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile });
     try {
       const response = await router.search({
         query,
@@ -145,7 +169,7 @@ async function main(): Promise<void> {
     const budgetTokens = values.budget ? Number(values.budget) : undefined;
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit must be a positive integer");
     if (budgetTokens !== undefined && !Number.isInteger(budgetTokens)) throw new Error("--budget must be an integer");
-    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile });
     try {
       const response = await router.docs({
         library,
@@ -185,7 +209,7 @@ async function main(): Promise<void> {
       throw new Error(`Invalid direction "${directionRaw}": expected inbound, outbound or both`);
     }
     const depth = values.depth ? Number(values.depth) : undefined;
-    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile });
     try {
       const response = await router.trace({
         symbol,
@@ -207,16 +231,22 @@ async function main(): Promise<void> {
   }
 
   if (command === "health") {
-    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile });
     try {
       const report = await router.health();
       if (values.json) {
         console.log(JSON.stringify(report, null, 2));
       } else {
         console.log(
-          `project=${report.project} profile=${report.profile} synced=${report.manifestSynced} ` +
+          `project=${report.project} profile=${report.profile} synced=${report.manifestSynced} manifestSource=${report.manifestSource} ` +
             `files=${report.counts.files} chunks=${report.counts.chunks} pending=${report.pending.length} stale=${report.stale.length}`,
         );
+        if (report.manifestSource === "starter") {
+          console.log(
+            `no manifest file at ${router.manifestPath}; using the built-in starter manifest. ` +
+              "Run `context-router init` to write it, then edit sources/embedding and run `context-router sync`.",
+          );
+        }
         console.log(
           `embedding=${report.embedding.provider}:${report.embedding.model}@${report.embedding.dims} ` +
             `manifest=${shortHash(report.manifestHash)} lastSync=${report.lastSyncAt ?? "never"}`,
@@ -237,7 +267,7 @@ async function main(): Promise<void> {
 
   if (command === "remember") {
     if (!values.title || !values.content) throw new Error("remember requires --title and --content");
-    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    const router = await openContextRouter({ ...manifestOption, dbPath, profile });
     try {
       const result = await router.remember({
         title: values.title,
@@ -265,7 +295,7 @@ async function main(): Promise<void> {
     const { runEvalFromCli } = await import("../eval/run-eval.js");
     const exitCode = await runEvalFromCli({
       questionsPath: values.questions,
-      manifestPath,
+      ...(manifestPath ? { manifestPath } : {}),
       dbPath,
       profile,
       json: Boolean(values.json),

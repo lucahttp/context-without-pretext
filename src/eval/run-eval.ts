@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
-import { DEFAULT_DB, DEFAULT_MANIFEST, openContextRouter } from "../compose.js";
+import { DEFAULT_DB, openContextRouter } from "../compose.js";
 import type { ContextRouter } from "../core/router.js";
 import { errorMessage, type Profile } from "../core/types.js";
 
@@ -130,7 +130,7 @@ export async function runEval(options: {
   const k = options.k ?? 5;
   const questions = await loadQuestions(options.questionsPath);
   const router = await openContextRouter({
-    manifestPath: options.manifestPath ?? DEFAULT_MANIFEST,
+    ...(options.manifestPath ? { manifestPath: options.manifestPath } : {}),
     dbPath: options.dbPath ?? DEFAULT_DB,
     profile: options.profile ?? "private",
   });

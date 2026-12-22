@@ -1,10 +1,18 @@
 {
-  "name": "context-router",
+  "name": "context-without-pretext",
   "version": "0.1.0",
-  "description": "Local-first context router MCP: committed manifest, rebuildable hybrid index (BM25 + vectors) over notes, web docs and adapter sources.",
+  "description": "Local-first context router MCP: committed manifest, rebuildable hybrid index (BM25 + vectors) over notes, docs, code, cached web and adapter sources, with an agent skill.",
   "type": "module",
   "license": "MIT",
   "private": true,
+  "homepage": "https://github.com/lucahttp/context-without-pretext#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucahttp/context-without-pretext.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lucahttp/context-without-pretext/issues"
+  },
   "engines": {
     "node": ">=22.0.0"
   },
@@ -13,6 +21,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "init": "tsx src/cli/index.ts init",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "dev": "tsx src/cli/index.ts",

@@ -256,6 +256,8 @@ export interface HealthReport {
   manifestPath: string;
   manifestHash: string;
   manifestSynced: boolean;
+  /** "starter" when no manifest file exists yet and the built-in starter manifest is in use. */
+  manifestSource: "file" | "starter";
   embedding: { provider: string; model: string; dims: number };
   counts: {
     files: number;

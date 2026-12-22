@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "context-router": {
+      "type": "local",
+      "command": "node",
+      "args": ["scripts/mcp-server.mjs"],
+      "tools": ["*"]
+    }
+  }
+}

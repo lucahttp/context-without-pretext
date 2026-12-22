@@ -163,6 +163,24 @@ export function createMcpServer(router: ContextRouter): McpServer {
 
   // Write tools do not exist in the public profile.
   if (router.profile === "private") {
+    if (router.manifestSource === "starter") {
+      server.registerTool(
+        "context_init",
+        {
+          title: "Write starter manifest",
+          description:
+            "Write the built-in starter context.index.yaml to the project root so the user can customize and commit it. Only registered while no manifest file exists. Does not overwrite anything.",
+          inputSchema: {},
+        },
+        async () => {
+          try {
+            return textResult(await router.initManifest());
+          } catch (err) {
+            return textResult(`context_init failed: ${errorMessage(err)}`, true);
+          }
+        },
+      );
+    }
     server.registerTool(
       "context_remember",
       {

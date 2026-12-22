@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "context-router": {
+        "type": "local",
+        "command": ["node", "scripts/mcp-server.mjs"],
+        "timeout": {
+          "startup": 180000,
+          "catalog": 60000
+        }
+      }
+    }
+  },
+  "skills": ["./skills"]
+}

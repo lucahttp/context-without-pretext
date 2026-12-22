@@ -1,0 +1,19 @@
+{
+  "name": "context-without-pretext",
+  "owner": {
+    "name": "lucahttp"
+  },
+  "metadata": {
+    "description": "Context Without Pretext: local-first context router MCP and skill",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "context-without-pretext",
+      "source": "./",
+      "description": "Local-first context router MCP (hybrid BM25 + vector search over docs, notes, code and cached web sources) with an agent skill.",
+      "category": "development",
+      "tags": ["mcp", "context", "rag", "embeddings", "search"]
+    }
+  ]
+}

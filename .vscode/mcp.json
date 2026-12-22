@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "context-router": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/scripts/mcp-server.mjs"],
+      "env": {
+        "CONTEXT_PROFILE": "private"
+      }
+    }
+  }
+}

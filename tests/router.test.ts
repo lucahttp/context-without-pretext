@@ -232,4 +232,29 @@ describe("ContextRouter search and memory", () => {
     expect(b.indexedFiles).toBe(6);
     await router.close();
   });
+
+  it("lets two live routers share one database and see each other's writes", async () => {
+    const project = await createTestProject();
+    const first = await project.open("private");
+    await first.sync();
+    const second = await project.open("private");
+    expect((await second.health()).manifestSynced).toBe(true);
+    const before = await second.search({ query: "reciprocal rank fusion", scope: "memory" });
+    expect(before.hits.length).toBeGreaterThan(0);
+
+    const saved = await second.remember({
+      title: "Shared note",
+      content: "Visible from another router with the quokkafresh marker.",
+    });
+    expect(saved.indexed).toBe(true);
+
+    const seen = await first.search({ query: "quokkafresh", scope: "memory" });
+    expect(seen.hits[0]?.path).toBe(saved.file);
+    const resync = await first.sync();
+    expect(resync.removedFiles).toBe(0);
+    expect(resync.indexedFiles).toBe(0);
+    expect((await first.health()).manifestSynced).toBe(true);
+    await first.close();
+    await second.close();
+  });
 });

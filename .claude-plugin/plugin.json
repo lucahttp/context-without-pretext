@@ -1,0 +1,19 @@
+{
+  "name": "context-without-pretext",
+  "displayName": "Context Without Pretext",
+  "version": "0.1.0",
+  "description": "Local-first context router MCP. Hybrid search over a repo's own docs, notes, code symbols and cached web sources, with an agent skill for Claude Code, GitHub Copilot and OpenCode.",
+  "author": {
+    "name": "lucahttp"
+  },
+  "homepage": "https://github.com/lucahttp/context-without-pretext",
+  "repository": "https://github.com/lucahttp/context-without-pretext",
+  "license": "MIT",
+  "keywords": ["mcp", "context", "rag", "embeddings", "reranker", "skills"],
+  "mcpServers": {
+    "context-router": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.mjs"]
+    }
+  }
+}

@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { CodebaseMemoryCliAdapter } from "./adapters/cbm-graph.js";
 import { createEmbedder } from "./adapters/embedders.js";
 import { FirecrawlLocalFetcher } from "./adapters/firecrawl-web.js";
@@ -8,6 +9,7 @@ import { TransformersReranker } from "./adapters/transformers-reranker.js";
 import { TreeSitterCodeChunker } from "./adapters/tree-sitter-code.js";
 import { TursoStore } from "./adapters/turso-store.js";
 import { loadManifest } from "./core/manifest.js";
+import { starterManifest, starterManifestHash } from "./core/starter.js";
 import type {
   CodeChunker,
   CodeGraphAdapter,
@@ -77,7 +79,17 @@ function buildReranker(manifest: Manifest): Reranker | undefined {
 export async function openContextRouter(options: OpenRouterOptions = {}): Promise<ContextRouter> {
   const manifestPath = resolve(options.manifestPath ?? DEFAULT_MANIFEST);
   const dbPath = resolve(options.dbPath ?? DEFAULT_DB);
-  const loaded = await loadManifest(manifestPath);
+  // Missing default manifest on first run: use the built-in starter manifest in memory.
+  // An explicit manifestPath (flag or env) is always read from disk, so typos fail loudly.
+  const useStarter = options.manifestPath === undefined && !existsSync(manifestPath);
+  const loaded = useStarter
+    ? {
+        manifest: starterManifest(),
+        manifestPath,
+        rootDir: dirname(manifestPath),
+        hash: starterManifestHash(),
+      }
+    : await loadManifest(manifestPath);
   const rootDir = options.rootDir ? resolve(options.rootDir) : loaded.rootDir;
   const embedder = options.embedder ?? createEmbedder(loaded.manifest.embedding);
   const store = await TursoStore.open(dbPath);
@@ -98,6 +110,7 @@ export async function openContextRouter(options: OpenRouterOptions = {}): Promis
     manifest: loaded.manifest,
     manifestHash: loaded.hash,
     manifestPath: loaded.manifestPath,
+    manifestSource: useStarter ? "starter" : "file",
     rootDir,
     dbPath,
     profile: options.profile ?? "private",

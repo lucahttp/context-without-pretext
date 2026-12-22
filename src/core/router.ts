@@ -18,6 +18,7 @@ import type {
   WebFetcher,
 } from "./ports.js";
 import { rrfFuse, trimToBudget } from "./ranking.js";
+import { writeStarterManifest } from "./starter.js";
 import {
   chunkKey,
   errorMessage,
@@ -54,6 +55,7 @@ export interface ContextRouterOptions {
   rootDir: string;
   dbPath: string;
   profile: Profile;
+  manifestSource?: "file" | "starter";
   store: Store;
   embedder: Embedder;
   webFetcher?: WebFetcher;
@@ -96,6 +98,7 @@ export class ContextRouter {
   readonly rootDir: string;
   readonly dbPath: string;
   readonly profile: Profile;
+  manifestSource: "file" | "starter";
   private readonly store: Store;
   private readonly embedder: Embedder;
   private readonly webFetcher: WebFetcher | undefined;
@@ -114,6 +117,7 @@ export class ContextRouter {
     this.rootDir = options.rootDir;
     this.dbPath = options.dbPath;
     this.profile = options.profile;
+    this.manifestSource = options.manifestSource ?? "file";
     this.store = options.store;
     this.embedder = options.embedder;
     this.webFetcher = options.webFetcher;
@@ -713,6 +717,22 @@ export class ContextRouter {
     return { profile: this.profile, query, hits: trimmed, tokensUsed, notes };
   }
 
+  /**
+   * Write the built-in starter manifest to the manifest path when no manifest file exists yet.
+   * The running router already uses that same starter manifest in memory, so the index stays valid.
+   */
+  async initManifest(): Promise<{ written: boolean; path: string; manifestSource: "file" | "starter" }> {
+    if (this.profile === "public") {
+      throw new Error("context_init is disabled in the public profile");
+    }
+    if (this.manifestSource === "file") {
+      return { written: false, path: this.manifestPath, manifestSource: "file" };
+    }
+    const result = await writeStarterManifest(this.manifestPath);
+    if (result.written) this.manifestSource = "file";
+    return { ...result, manifestSource: this.manifestSource };
+  }
+
   /** Save a private OKF concept under context/notes/ and index it. Disabled in the public profile. */
   async remember(input: {
     title: string;
@@ -840,6 +860,7 @@ export class ContextRouter {
       manifestPath: this.manifestPath,
       manifestHash: this.manifestHash,
       manifestSynced,
+      manifestSource: this.manifestSource,
       embedding: { provider: this.embedder.provider, model: this.embedder.model, dims: this.embedder.dims },
       counts,
       files: files.map((file) => ({
