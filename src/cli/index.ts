@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+import { parseArgs } from "node:util";
+import { DEFAULT_DB, DEFAULT_MANIFEST, openContextRouter } from "../compose.js";
+import { errorMessage, type IndexedKind, type Profile, type SearchResponse } from "../core/types.js";
+
+const HELP = `context-router - local-first context router MCP
+
+Usage:
+  context-router sync     [--manifest FILE] [--db FILE] [--offline]
+  context-router search   <query...> [--scope auto|memory|web] [--limit N] [--budget TOKENS] [--json]
+  context-router health   [--json]
+  context-router remember --title T --content C [--tag TAG]...
+  context-router serve
+  context-router eval     [--questions FILE] [--json]
+
+Options:
+  --manifest FILE   Manifest path (default: ${DEFAULT_MANIFEST}; env CONTEXT_MANIFEST)
+  --db FILE         Derived index path (default: ${DEFAULT_DB}; env CONTEXT_DB)
+  --profile NAME    private (default; full access) or public (read-only, public sources only)
+  --offline         Disable remote fetching during sync
+  --json            Machine-readable output
+`;
+
+function parseProfile(value: string | undefined): Profile {
+  const profile = value ?? process.env.CONTEXT_PROFILE ?? "private";
+  if (profile !== "private" && profile !== "public") {
+    throw new Error(`Invalid profile "${profile}": expected private or public`);
+  }
+  return profile;
+}
+
+function shortHash(hash: string): string {
+  return hash.slice(0, 12);
+}
+
+function renderSearch(response: SearchResponse): string {
+  const lines: string[] = [];
+  lines.push(
+    `profile=${response.profile} hits=${response.hits.length} tokens=${response.tokensUsed}` +
+      (response.notes.length ? ` notes=${JSON.stringify(response.notes)}` : ""),
+  );
+  response.hits.forEach((hit, index) => {
+    lines.push(
+      `[${index + 1}] score=${hit.score} matched=${hit.matched} kind=${hit.kind} path=${hit.path} > ${hit.title}`,
+    );
+    const snippet = hit.content.replace(/\s+/g, " ").slice(0, 280);
+    lines.push(`    ${snippet}${hit.content.length > 280 ? "..." : ""}`);
+  });
+  return lines.join("\n");
+}
+
+async function main(): Promise<void> {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+      manifest: { type: "string" },
+      db: { type: "string" },
+      profile: { type: "string" },
+      json: { type: "boolean", default: false },
+      offline: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+      scope: { type: "string" },
+      limit: { type: "string" },
+      budget: { type: "string" },
+      title: { type: "string" },
+      content: { type: "string" },
+      tag: { type: "string", multiple: true },
+      questions: { type: "string" },
+      "min-hit": { type: "string" },
+      k: { type: "string" },
+    },
+  });
+
+  const command = positionals[0];
+  if (values.help || !command) {
+    console.log(HELP);
+    return;
+  }
+  const profile = parseProfile(values.profile);
+  const manifestPath = values.manifest ?? process.env.CONTEXT_MANIFEST ?? DEFAULT_MANIFEST;
+  const dbPath = values.db ?? process.env.CONTEXT_DB ?? DEFAULT_DB;
+
+  if (command === "sync") {
+    const router = await openContextRouter({ manifestPath, dbPath, profile, webFetcher: values.offline ? null : undefined });
+    try {
+      const report = await router.sync();
+      if (values.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          `synced manifest=${shortHash(report.manifestHash)} files=+${report.indexedFiles} chunks=+${report.indexedChunks} ` +
+            `skipped=${report.skippedFiles} removed=${report.removedFiles} pending=${report.pending.length}`,
+        );
+        for (const item of report.pending) console.error(`pending ${item.sourceId}: ${item.target} (${item.error})`);
+      }
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
+  if (command === "search") {
+    const query = positionals.slice(1).join(" ").trim();
+    if (!query) throw new Error("search requires a query");
+    const scopeRaw = values.scope ?? "auto";
+    if (scopeRaw !== "auto" && scopeRaw !== "memory" && scopeRaw !== "web") {
+      throw new Error(`Invalid scope "${scopeRaw}": expected auto, memory or web`);
+    }
+    const scope = scopeRaw as "auto" | IndexedKind;
+    const limit = values.limit ? Number(values.limit) : undefined;
+    const budgetTokens = values.budget ? Number(values.budget) : undefined;
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit must be a positive integer");
+    if (budgetTokens !== undefined && !Number.isInteger(budgetTokens)) throw new Error("--budget must be an integer");
+    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    try {
+      const response = await router.search({
+        query,
+        scope,
+        ...(limit !== undefined ? { limit } : {}),
+        ...(budgetTokens !== undefined ? { budgetTokens } : {}),
+      });
+      console.log(values.json ? JSON.stringify(response, null, 2) : renderSearch(response));
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
+  if (command === "health") {
+    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    try {
+      const report = await router.health();
+      if (values.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          `project=${report.project} profile=${report.profile} synced=${report.manifestSynced} ` +
+            `files=${report.counts.files} chunks=${report.counts.chunks} pending=${report.pending.length} stale=${report.stale.length}`,
+        );
+        console.log(
+          `embedding=${report.embedding.provider}:${report.embedding.model}@${report.embedding.dims} ` +
+            `manifest=${shortHash(report.manifestHash)} lastSync=${report.lastSyncAt ?? "never"}`,
+        );
+        for (const source of report.declared) {
+          console.log(
+            `source ${source.id} kind=${source.kind} visibility=${source.visibility} mode=${source.mode}` +
+              (source.adapter ? ` adapter=${source.adapter}` : ""),
+          );
+        }
+      }
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
+  if (command === "remember") {
+    if (!values.title || !values.content) throw new Error("remember requires --title and --content");
+    const router = await openContextRouter({ manifestPath, dbPath, profile });
+    try {
+      const result = await router.remember({
+        title: values.title,
+        content: values.content,
+        ...(values.tag?.length ? { tags: values.tag } : {}),
+      });
+      console.log(JSON.stringify(result, null, 2));
+    } finally {
+      await router.close();
+    }
+    return;
+  }
+
+  if (command === "serve") {
+    if (values.manifest) process.env.CONTEXT_MANIFEST = values.manifest;
+    if (values.db) process.env.CONTEXT_DB = values.db;
+    process.env.CONTEXT_PROFILE = profile;
+    const { startMcpServer } = await import("../mcp/app.js");
+    await startMcpServer();
+    return;
+  }
+
+  if (command === "eval") {
+    const { runEvalFromCli } = await import("../eval/run-eval.js");
+    const exitCode = await runEvalFromCli({
+      questionsPath: values.questions,
+      manifestPath,
+      dbPath,
+      profile,
+      json: Boolean(values.json),
+      ...(values["min-hit"] ? { minHitRate: Number(values["min-hit"]) } : {}),
+      ...(values.k ? { k: Number(values.k) } : {}),
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    return;
+  }
+
+  throw new Error(`Unknown command "${command}". Run with --help.`);
+}
+
+main().catch((err) => {
+  console.error(`error: ${errorMessage(err)}`);
+  process.exitCode = 1;
+});

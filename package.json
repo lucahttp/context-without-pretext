@@ -1,0 +1,38 @@
+{
+  "name": "context-router",
+  "version": "0.1.0",
+  "description": "Local-first context router MCP: committed manifest, rebuildable hybrid index (BM25 + vectors) over notes, web docs and adapter sources.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "context-router": "dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev": "tsx src/cli/index.ts",
+    "mcp": "tsx src/mcp/server.ts",
+    "eval": "tsx src/cli/index.ts eval",
+    "sync": "tsx src/cli/index.ts sync",
+    "health": "tsx src/cli/index.ts health"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tursodatabase/database": "^0.8.4",
+    "tinyglobby": "^0.2.17",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

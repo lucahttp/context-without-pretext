@@ -1,0 +1,143 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { openContextRouter, type OpenRouterOptions } from "../compose.js";
+import type { ContextRouter } from "../core/router.js";
+import { errorMessage, type Profile } from "../core/types.js";
+
+export interface StartMcpOptions extends OpenRouterOptions {
+  profile?: Profile;
+}
+
+function textResult(payload: unknown, isError = false) {
+  return {
+    ...(isError ? { isError: true } : {}),
+    content: [{ type: "text" as const, text: typeof payload === "string" ? payload : JSON.stringify(payload, null, 2) }],
+  };
+}
+
+/** Build the MCP server around an already-open router. Tool surface is intentionally small. */
+export function createMcpServer(router: ContextRouter): McpServer {
+  const server = new McpServer({ name: "context-router", version: "0.1.0" });
+
+  server.registerTool(
+    "context_search",
+    {
+      title: "Search local context",
+      description:
+        "Hybrid BM25 + vector search over the local context index (notes, cached web docs). Returns cited chunks within a token budget. The active profile (public or private) is enforced by the server.",
+      inputSchema: {
+        query: z.string().describe("What to look for"),
+        scope: z
+          .enum(["auto", "memory", "web"])
+          .optional()
+          .describe("Restrict to one indexed source kind; default auto (all indexed kinds)"),
+        limit: z.number().int().min(1).max(25).optional().describe("Maximum number of hits (default 8)"),
+        budget_tokens: z
+          .number()
+          .int()
+          .min(64)
+          .max(20000)
+          .optional()
+          .describe("Token budget for returned chunk text (default 2000)"),
+      },
+    },
+    async (args) => {
+      try {
+        const result = await router.search({
+          query: args.query,
+          ...(args.scope ? { scope: args.scope } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+          ...(args.budget_tokens ? { budgetTokens: args.budget_tokens } : {}),
+        });
+        return textResult(result);
+      } catch (err) {
+        return textResult(`context_search failed: ${errorMessage(err)}`, true);
+      }
+    },
+  );
+
+  server.registerTool(
+    "context_health",
+    {
+      title: "Context index health",
+      description:
+        "Report what is indexed, from which manifest, with which embedding recipe, and what is pending or stale. Cheap; safe to call before searching.",
+      inputSchema: {},
+    },
+    async () => {
+      try {
+        return textResult(await router.health());
+      } catch (err) {
+        return textResult(`context_health failed: ${errorMessage(err)}`, true);
+      }
+    },
+  );
+
+  server.registerTool(
+    "context_sync",
+    {
+      title: "Sync context index",
+      description:
+        "Rebuild or refresh the derived local index from the committed manifest (incremental, idempotent). Remote sources that fail are reported as pending, not fatal.",
+      inputSchema: {},
+    },
+    async () => {
+      try {
+        return textResult(await router.sync());
+      } catch (err) {
+        return textResult(`context_sync failed: ${errorMessage(err)}`, true);
+      }
+    },
+  );
+
+  // Write tools do not exist in the public profile.
+  if (router.profile === "private") {
+    server.registerTool(
+      "context_remember",
+      {
+        title: "Remember a private note",
+        description:
+          "Write a private markdown note to context/notes/ and index it. Use for decisions, glossary terms and lessons worth keeping.",
+        inputSchema: {
+          title: z.string().min(1).max(160),
+          content: z.string().min(1),
+          tags: z.array(z.string().min(1)).max(12).optional(),
+        },
+      },
+      async (args) => {
+        try {
+          return textResult(
+            await router.remember({
+              title: args.title,
+              content: args.content,
+              ...(args.tags ? { tags: args.tags } : {}),
+            }),
+          );
+        } catch (err) {
+          return textResult(`context_remember failed: ${errorMessage(err)}`, true);
+        }
+      },
+    );
+  }
+
+  return server;
+}
+
+/** Open the router from env/config and serve MCP over stdio. Logs go to stderr only. */
+export async function startMcpServer(options: StartMcpOptions = {}): Promise<void> {
+  const profile: Profile =
+    options.profile ?? (process.env.CONTEXT_PROFILE === "public" ? "public" : "private");
+  const router = await openContextRouter({
+    ...(options.manifestPath ?? process.env.CONTEXT_MANIFEST
+      ? { manifestPath: options.manifestPath ?? process.env.CONTEXT_MANIFEST }
+      : {}),
+    ...(options.dbPath ?? process.env.CONTEXT_DB ? { dbPath: options.dbPath ?? process.env.CONTEXT_DB } : {}),
+    profile,
+    ...(options.webFetcher !== undefined ? { webFetcher: options.webFetcher } : {}),
+    ...(options.embedder ? { embedder: options.embedder } : {}),
+  });
+  const server = createMcpServer(router);
+  await server.connect(new StdioServerTransport());
+  console.error(`[context-router] MCP ready (profile=${router.profile}, db=${router.dbPath})`);
+}

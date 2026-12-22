@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.context/
+*.db
+*.db-wal
+*.db-shm
+*.db.tmp*
+*.lock
+.cache/
+.env

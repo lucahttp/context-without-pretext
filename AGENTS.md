@@ -1,0 +1,16 @@
+# Working rules
+
+Principles: question every requirement, remove what can be removed, simplify, keep the feedback loop short, automate the boring parts. Clear language, short words, active voice.
+
+## Rules
+
+1. The manifest is intent; `.context/router.db` is derived. Never commit DB files, caches or model weights.
+2. `src/core/` must not import adapters, MCP, Turso or transformers. Depend on ports in `src/core/ports.ts`; wire concrete adapters in `src/compose.ts`.
+3. No new dependency without deleting one or proving it is needed. Current runtime deps: Turso Database, MCP SDK, transformers.js, zod, yaml, tinyglobby.
+4. Every change to the manifest schema updates `src/core/manifest.ts`, tests and README together.
+5. Privacy is enforced three times: SQL visibility filter, core `profile` check, MCP tool surface. Keep the canary tests in `tests/privacy.test.ts` green.
+6. Never send private notes, repo paths, source code or user data to Contributor or free models. Research briefs are public-only.
+7. Before finishing: `npm test`, `npm run typecheck`, `npm run build`.
+8. Small functions, explicit names, no clever abstractions. Delete dead code instead of commenting it out.
+9. When you add a source kind, add an adapter port first, a fake for tests second, the real adapter last.
+10. Measure before optimizing. The bottleneck is embedding, not TypeScript. Reach for native code only with numbers.

@@ -1,0 +1,34 @@
+# Retrieval eval set. Run `npm run eval` after `npm run sync`.
+# Each question lists gold_paths and/or gold_titles; metrics: hit@k and MRR.
+questions:
+  - id: adr-profile
+    query: "public profile write tools visibility"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: adr-derived-index
+    query: "derived index delete rebuild manifest"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: adr-adapters
+    query: "adapters code graph library documentation Firecrawl"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: adr-embedding-change
+    query: "changing embedding model invalidates index rebuild"
+    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+
+  - id: glossary-rrf
+    query: "Reciprocal Rank Fusion weights lexical vector"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: glossary-manifest
+    query: "manifest committed file intent state"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: glossary-chunk-key
+    query: "chunk key sourceId path seq stable"
+    gold_paths: ["docs/glossary.md"]
+
+  - id: note-remember
+    query: "context_remember private memory folder markdown"
+    gold_paths: ["context/notes/welcome.md"]

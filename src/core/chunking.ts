@@ -1,0 +1,104 @@
+import type { ChunkDraft, ChunkerConfig } from "./types.js";
+
+/** Cheap token estimate: ~4 characters per token, +- for EN/ES prose. Good enough for budgets. */
+export function estimateTokens(text: string): number {
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+export function parseFrontmatter(markdown: string): { title?: string; body: string } {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(markdown);
+  if (!match) return { body: markdown };
+  const block = match[1] ?? "";
+  const titleMatch = /^title:\s*(.+?)\s*$/m.exec(block);
+  const rawTitle = titleMatch?.[1]?.trim().replace(/^["']|["']$/g, "");
+  return {
+    ...(rawTitle ? { title: rawTitle } : {}),
+    body: markdown.slice(match[0].length),
+  };
+}
+
+interface Section {
+  title: string;
+  text: string;
+}
+
+function splitSections(body: string): Section[] {
+  const sections: Section[] = [];
+  let current: Section = { title: "", text: "" };
+  let inFence = false;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const heading = inFence ? null : /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
+    if (heading) {
+      if (current.text.trim() || current.title) sections.push(current);
+      current = { title: (heading[2] ?? "").trim(), text: "" };
+    } else {
+      current.text += `${line}\n`;
+    }
+  }
+  if (current.text.trim() || current.title) sections.push(current);
+  return sections;
+}
+
+export function chunkMarkdown(markdown: string, cfg: ChunkerConfig, fallbackTitle: string): ChunkDraft[] {
+  const { title: frontTitle, body } = parseFrontmatter(markdown);
+  const docTitle = frontTitle ?? fallbackTitle;
+  const sections = splitSections(body).filter((section) => section.text.trim().length > 0);
+  const drafts: ChunkDraft[] = [];
+  const maxChars = cfg.maxTokens * 4;
+  const overlapChars = cfg.overlapTokens * 4;
+
+  const push = (title: string, content: string): void => {
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    drafts.push({
+      seq: drafts.length,
+      title: title || docTitle,
+      content: trimmed,
+      tokens: estimateTokens(trimmed),
+    });
+  };
+
+  const hardSplit = (text: string): string[] => {
+    const pieces: string[] = [];
+    const step = Math.max(1, maxChars - overlapChars);
+    for (let start = 0; start < text.length; start += step) {
+      const piece = text.slice(start, start + maxChars).trim();
+      if (piece) pieces.push(piece);
+      if (start + maxChars >= text.length) break;
+    }
+    return pieces;
+  };
+
+  for (const section of sections) {
+    const title = section.title || docTitle;
+    const text = section.text.trim();
+    if (estimateTokens(text) <= cfg.maxTokens) {
+      push(title, text);
+      continue;
+    }
+    const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+    let buffer = "";
+    const flush = (): void => {
+      if (buffer.trim()) push(title, buffer);
+      buffer = "";
+    };
+    for (const paragraph of paragraphs) {
+      const candidate = buffer ? `${buffer}\n\n${paragraph}` : paragraph;
+      if (estimateTokens(candidate) <= cfg.maxTokens) {
+        buffer = candidate;
+        continue;
+      }
+      flush();
+      if (estimateTokens(paragraph) <= cfg.maxTokens) {
+        buffer = paragraph;
+        continue;
+      }
+      for (const piece of hardSplit(paragraph)) push(title, piece);
+    }
+    flush();
+  }
+
+  if (drafts.length === 0 && body.trim()) push(docTitle, body);
+  return drafts;
+}

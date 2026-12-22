@@ -1,0 +1,49 @@
+# context.index.yaml is committed intent. The index it describes (.context/router.db) is derived and gitignored.
+version: 1
+project: context-router
+
+embedding:
+  provider: transformers
+  model: Xenova/all-MiniLM-L6-v2 # tiny English model (512 tokens, 384 dims). Swap for a multilingual model when needed.
+  dtype: q8
+  dims: 384
+  normalize: true
+  pooling: mean
+  # queryPrefix / passagePrefix: optional instruction prefixes for instruction-tuned models.
+
+chunker:
+  maxTokens: 384
+  overlapTokens: 48
+
+index:
+  rrfK: 60
+  lexicalWeight: 0.4
+  vectorWeight: 0.6
+  minVectorSimilarity: 0.2
+
+sources:
+  - id: memory
+    kind: memory
+    visibility: private
+    paths:
+      - "docs/**/*.md"
+      - "context/notes/**/*.md"
+
+  - id: web
+    kind: web
+    visibility: public
+    ttlDays: 14
+    urls:
+      - https://docs.turso.tech/guides/code-indexing
+      - https://docs.firecrawl.dev/quickstarts/firecrawl-local
+
+  # Adapter sources are declared here and delegated to external tools; sync reports them as adapters.
+  - id: code-graph
+    kind: code_graph
+    visibility: private
+    adapter: codebase-memory-mcp
+
+  - id: library-docs
+    kind: library_docs
+    visibility: public
+    adapter: neuledge-context
