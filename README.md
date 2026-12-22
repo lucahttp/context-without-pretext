@@ -144,6 +144,7 @@ If the project has no `context.index.yaml`, the MCP server does not fail: it use
 - From a terminal, `context-router init [--force]` (or `node scripts/cli.mjs init`) does the same.
 - An explicit manifest path (`--manifest FILE` or `CONTEXT_MANIFEST`) is always read from disk; a typo still fails loudly instead of silently using the starter.
 - After you edit the manifest to add sources (docs globs, web URLs, `public_code` repos, adapters) run `context_sync` (or `sync`). Commit `context.index.yaml`; never commit `.context/`.
+- Every starter source is `private`; a server started with `CONTEXT_PROFILE=public` sees nothing until the manifest marks sources `public` or adds public `web` / `public_code` sources.
 
 ## MCP tools
 
