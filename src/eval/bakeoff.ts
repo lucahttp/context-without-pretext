@@ -84,7 +84,7 @@ export async function runBakeoff(
 ): Promise<BakeoffResult> {
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const configPath = resolve(options.configPath ?? "eval/bakeoff.yaml");
-  const questionsPath = resolve(options.questionsPath ?? "eval/questions.yaml");
+  const questionsPath = resolve(options.questionsPath ?? "eval/bakeoff.questions.yaml");
   const benchRoot = resolve(options.benchDir ?? join(rootDir, ".context", "bench"));
   const log = options.log ?? ((line: string) => console.error(line));
   const k = options.k ?? 5;

@@ -7,7 +7,7 @@ const HELP = `context-router - local-first context router MCP
 
 Usage:
   context-router sync     [--manifest FILE] [--db FILE] [--offline]
-  context-router search   <query...> [--scope auto|memory|web] [--limit N] [--budget TOKENS] [--json]
+  context-router search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
   context-router docs     <library> <topic...> [--version V] [--limit N] [--budget TOKENS] [--json]
   context-router trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
   context-router health   [--json]
@@ -43,7 +43,10 @@ function renderSearch(response: SearchResponse): string {
   );
   response.hits.forEach((hit, index) => {
     lines.push(
-      `[${index + 1}] score=${hit.score} matched=${hit.matched} kind=${hit.kind} path=${hit.path} > ${hit.title}`,
+      `[${index + 1}] score=${hit.score} matched=${hit.matched} kind=${hit.kind} path=${hit.path} > ${hit.title}` +
+        (hit.rerankScore !== undefined ? ` (rerank=${hit.rerankScore})` : "") +
+        (hit.stale ? " [stale]" : "") +
+        (hit.trust ? ` [${hit.trust}]` : ""),
     );
     const snippet = hit.content.replace(/\s+/g, " ").slice(0, 280);
     lines.push(`    ${snippet}${hit.content.length > 280 ? "..." : ""}`);
@@ -62,6 +65,7 @@ async function main(): Promise<void> {
       offline: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       scope: { type: "string" },
+      "include-deprecated": { type: "boolean", default: false },
       limit: { type: "string" },
       budget: { type: "string" },
       direction: { type: "string" },
@@ -109,8 +113,8 @@ async function main(): Promise<void> {
     const query = positionals.slice(1).join(" ").trim();
     if (!query) throw new Error("search requires a query");
     const scopeRaw = values.scope ?? "auto";
-    if (scopeRaw !== "auto" && scopeRaw !== "memory" && scopeRaw !== "web") {
-      throw new Error(`Invalid scope "${scopeRaw}": expected auto, memory or web`);
+    if (scopeRaw !== "auto" && scopeRaw !== "memory" && scopeRaw !== "web" && scopeRaw !== "code" && scopeRaw !== "public_code") {
+      throw new Error(`Invalid scope "${scopeRaw}": expected auto, memory, web, code or public_code`);
     }
     const scope = scopeRaw as "auto" | IndexedKind;
     const limit = values.limit ? Number(values.limit) : undefined;
@@ -124,6 +128,7 @@ async function main(): Promise<void> {
         scope,
         ...(limit !== undefined ? { limit } : {}),
         ...(budgetTokens !== undefined ? { budgetTokens } : {}),
+        ...(values["include-deprecated"] ? { includeDeprecated: true } : {}),
       });
       console.log(values.json ? JSON.stringify(response, null, 2) : renderSearch(response));
     } finally {

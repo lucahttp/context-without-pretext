@@ -7,6 +7,8 @@ import type {
   FileState,
   IndexedKind,
   LexicalHit,
+  OkfStatus,
+  OkfStored,
   Profile,
   SearchFilter,
   SourceKind,
@@ -18,7 +20,7 @@ import type {
 type Db = Awaited<ReturnType<typeof connect>>;
 type Row = Record<string, any>;
 
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
 const FTS_WEIGHTS = "title=5.0,content=1.0";
 
 function mapFile(row: Row): FileState {
@@ -32,6 +34,7 @@ function mapFile(row: Row): FileState {
     indexedAt: String(row.indexed_at),
     fetchedAt: String(row.fetched_at),
     ttlDays: row.ttl_days == null ? null : Number(row.ttl_days),
+    ...(typeof row.okf === "string" && row.okf ? { okf: JSON.parse(row.okf) as OkfStored } : {}),
   };
 }
 
@@ -46,6 +49,7 @@ function mapChunk(row: Row): StoredChunk {
     content: String(row.content),
     tokens: Number(row.tokens),
     contentHash: String(row.content_hash),
+    status: (row.status as OkfStatus | null) ?? "stable",
   };
 }
 
@@ -65,8 +69,8 @@ export class TursoStore implements Store {
     return new TursoStore(db);
   }
 
-  async init(embedding: { model: string; dims: number }): Promise<void> {
-    const signature = `${embedding.model}@${embedding.dims}`;
+  async init(embedding: { model: string; dims: number; chunker?: string }): Promise<void> {
+    const signature = `${embedding.model}@${embedding.dims}|${embedding.chunker ?? ""}`;
     const storedSignature = await this.getMeta("embedding_signature");
     const storedSchema = await this.getMeta("schema_version");
     const incompatible =
@@ -91,7 +95,8 @@ export class TursoStore implements Store {
         chunk_count INTEGER NOT NULL,
         indexed_at TEXT NOT NULL,
         fetched_at TEXT NOT NULL,
-        ttl_days INTEGER
+        ttl_days INTEGER,
+        okf TEXT
       );
       CREATE TABLE IF NOT EXISTS chunks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,6 +109,7 @@ export class TursoStore implements Store {
         content TEXT NOT NULL,
         tokens INTEGER NOT NULL,
         content_hash TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'stable',
         embedding F32_BLOB(${dims})
       );
       CREATE TABLE IF NOT EXISTS chunks_fts (
@@ -155,8 +161,8 @@ export class TursoStore implements Store {
       await tx.run("DELETE FROM chunks WHERE path = ?", file.path);
       await tx.run("DELETE FROM files WHERE path = ?", file.path);
       await tx.run(
-        `INSERT INTO files (path, source_id, kind, visibility, content_hash, chunk_count, indexed_at, fetched_at, ttl_days)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO files (path, source_id, kind, visibility, content_hash, chunk_count, indexed_at, fetched_at, ttl_days, okf)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         file.path,
         file.sourceId,
         file.kind,
@@ -166,10 +172,11 @@ export class TursoStore implements Store {
         file.indexedAt,
         file.fetchedAt,
         file.ttlDays,
+        file.okf ? JSON.stringify(file.okf) : null,
       );
       const insertChunk = await tx.prepare(
-        `INSERT INTO chunks (chunk_key, source_id, kind, visibility, path, title, content, tokens, content_hash, embedding)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, vector32(?))`,
+        `INSERT INTO chunks (chunk_key, source_id, kind, visibility, path, title, content, tokens, content_hash, status, embedding)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, vector32(?))`,
       );
       const insertFts = await tx.prepare(
         "INSERT INTO chunks_fts (chunk_key, title, content) VALUES (?, ?, ?)",
@@ -185,6 +192,7 @@ export class TursoStore implements Store {
           chunk.content,
           chunk.tokens,
           chunk.contentHash,
+          chunk.status ?? "stable",
           JSON.stringify(chunk.embedding),
         );
         await insertFts.run(chunk.chunkKey, chunk.title, chunk.content);
@@ -226,6 +234,7 @@ export class TursoStore implements Store {
       params.push(filter.kind satisfies IndexedKind);
     }
     if (filter.profile === "public") where.push("c.visibility = 'public'");
+    if (!filter.includeDeprecated) where.push("c.status NOT IN ('deprecated', 'unknown')");
     params.push(limit);
     const rows = (await this.db.all(
       `SELECT f.chunk_key AS chunkKey, fts_score(f.title, f.content, ?) AS score
@@ -246,6 +255,7 @@ export class TursoStore implements Store {
       params.push(filter.kind satisfies IndexedKind);
     }
     if (filter.profile === "public") where.push("visibility = 'public'");
+    if (!filter.includeDeprecated) where.push("status NOT IN ('deprecated', 'unknown')");
     params.push(limit);
     const rows = (await this.db.all(
       `SELECT chunk_key AS chunkKey, vector_distance_cos(embedding, vector32(?)) AS distance
@@ -262,7 +272,7 @@ export class TursoStore implements Store {
     if (keys.length === 0) return [];
     const placeholders = keys.map(() => "?").join(", ");
     const rows = (await this.db.all(
-      `SELECT chunk_key, source_id, kind, visibility, path, title, content, tokens, content_hash
+      `SELECT chunk_key, source_id, kind, visibility, path, title, content, tokens, content_hash, status
        FROM chunks WHERE chunk_key IN (${placeholders})`,
       ...keys,
     )) as Row[];

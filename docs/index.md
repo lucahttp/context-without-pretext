@@ -15,3 +15,4 @@ This directory is an Open Knowledge Format (OKF) bundle. Start here.
 # Reference
 
 * [Glossary](glossary.md) - Definitions for manifest, derived index, source kinds, visibility, RRF and chunk keys.
+* [OKF lifecycle and trust](okf-lifecycle.md) - How status, stale_after, superseded_by and verified drive search filters and health.

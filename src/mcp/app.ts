@@ -29,7 +29,7 @@ export function createMcpServer(router: ContextRouter): McpServer {
       inputSchema: {
         query: z.string().describe("What to look for"),
         scope: z
-          .enum(["auto", "memory", "web"])
+          .enum(["auto", "memory", "web", "code", "public_code"])
           .optional()
           .describe("Restrict to one indexed source kind; default auto (all indexed kinds)"),
         limit: z.number().int().min(1).max(25).optional().describe("Maximum number of hits (default 8)"),
@@ -40,6 +40,10 @@ export function createMcpServer(router: ContextRouter): McpServer {
           .max(20000)
           .optional()
           .describe("Token budget for returned chunk text (default 2000)"),
+        include_deprecated: z
+          .boolean()
+          .optional()
+          .describe("Include OKF concepts whose status is deprecated or unknown (default false)"),
       },
     },
     async (args) => {
@@ -49,6 +53,7 @@ export function createMcpServer(router: ContextRouter): McpServer {
           ...(args.scope ? { scope: args.scope } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
           ...(args.budget_tokens ? { budgetTokens: args.budget_tokens } : {}),
+          ...(args.include_deprecated ? { includeDeprecated: true } : {}),
         });
         return textResult(result);
       } catch (err) {
@@ -191,6 +196,16 @@ export function createMcpServer(router: ContextRouter): McpServer {
   return server;
 }
 
+/**
+ * First-run bootstrap for the "clone and open the MCP" flow: if the derived index is missing or
+ * stale relative to the manifest, rebuild it. Returns the sync report, or null when already fresh.
+ */
+export async function ensureIndexSynced(router: ContextRouter): Promise<Awaited<ReturnType<ContextRouter["sync"]>> | null> {
+  const health = await router.health();
+  if (health.manifestSynced && health.counts.files > 0) return null;
+  return await router.sync();
+}
+
 /** Open the router from env/config and serve MCP over stdio. Logs go to stderr only. */
 export async function startMcpServer(options: StartMcpOptions = {}): Promise<void> {
   const profile: Profile =
@@ -207,4 +222,17 @@ export async function startMcpServer(options: StartMcpOptions = {}): Promise<voi
   const server = createMcpServer(router);
   await server.connect(new StdioServerTransport());
   console.error(`[context-router] MCP ready (profile=${router.profile}, db=${router.dbPath})`);
+  const autoSync = process.env.CONTEXT_AUTO_SYNC !== "off" && process.env.CONTEXT_AUTO_SYNC !== "0";
+  if (autoSync) {
+    // Detached: initialize and early tool calls are never blocked by a rebuild.
+    void ensureIndexSynced(router)
+      .then((report) => {
+        if (report) {
+          console.error(
+            `[context-router] background sync done: files=+${report.indexedFiles} chunks=+${report.indexedChunks} pending=${report.pending.length}`,
+          );
+        }
+      })
+      .catch((err) => console.error(`[context-router] background sync failed: ${errorMessage(err)}`));
+  }
 }

@@ -2,10 +2,73 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
+import picomatch from "picomatch";
 import { openContextRouter } from "../src/compose.js";
-import type { CodeGraphAdapter, LibraryDocsAdapter, WebFetcher } from "../src/core/ports.js";
+import type {
+  CodeChunker,
+  CodeGraphAdapter,
+  LibraryDocsAdapter,
+  PublicRepoFetcher,
+  Reranker,
+  WebFetcher,
+} from "../src/core/ports.js";
 import type { ContextRouter } from "../src/core/router.js";
 import type { DocsHit, Profile, TraceDirection } from "../src/core/types.js";
+
+export class FakeReranker implements Reranker {
+  readonly name = "fake-reranker";
+  readonly calls: Array<{ query: string; documents: number }> = [];
+  readonly seen: string[][] = [];
+  failWith: string | null = null;
+
+  constructor(private readonly prefer: string) {}
+
+  async score(query: string, documents: string[]): Promise<number[]> {
+    this.calls.push({ query, documents: documents.length });
+    this.seen.push([...documents]);
+    if (this.failWith) throw new Error(this.failWith);
+    // Candidates mentioning the preferred text score higher; ties keep RRF order.
+    return documents.map((doc, index) => (doc.toLowerCase().includes(this.prefer.toLowerCase()) ? 10 - index * 0.01 : 1 - index * 0.01));
+  }
+}
+
+export class FakePublicRepoFetcher implements PublicRepoFetcher {
+  readonly name = "github-raw";
+  readonly calls: Array<{ op: "list" | "fetch"; repo?: string; ref?: string; path?: string }> = [];
+  readonly failList = new Set<string>();
+  readonly failFile = new Set<string>();
+
+  constructor(private readonly repos: Record<string, Record<string, string>> = {}) {}
+
+  setFile(repo: string, ref: string, path: string, content: string): void {
+    const key = `${repo}@${ref}`;
+    this.repos[key] ??= {};
+    this.repos[key]![path] = content;
+  }
+
+  removeFile(repo: string, ref: string, path: string): void {
+    delete this.repos[`${repo}@${ref}`]?.[path];
+  }
+
+  async listFiles(repo: string, ref: string, patterns: string[]): Promise<string[]> {
+    this.calls.push({ op: "list", repo, ref });
+    const key = `${repo}@${ref}`;
+    if (this.failList.has(key)) throw new Error(`rate limited for ${key}`);
+    const files = this.repos[key];
+    if (!files) throw new Error(`repository not found: ${key}`);
+    const matches = picomatch(patterns, { dot: true });
+    return Object.keys(files).filter((path) => matches(path)).sort();
+  }
+
+  async fetchFile(repo: string, ref: string, path: string): Promise<string> {
+    this.calls.push({ op: "fetch", repo, ref, path });
+    const key = `${repo}@${ref}`;
+    if (this.failFile.has(`${key}:${path}`)) throw new Error(`network down for ${key}:${path}`);
+    const content = this.repos[key]?.[path];
+    if (content === undefined) throw new Error(`404 ${key}:${path}`);
+    return content;
+  }
+}
 
 export class FakeCodeGraph implements CodeGraphAdapter {
   readonly name = "codebase-memory-mcp";
@@ -183,6 +246,9 @@ export interface TestProject {
       webFetcher?: WebFetcher | null;
       codeGraph?: CodeGraphAdapter;
       libraryDocs?: LibraryDocsAdapter;
+      codeChunker?: CodeChunker;
+      publicRepo?: PublicRepoFetcher;
+      reranker?: Reranker;
       rootDir?: string;
     },
   ): Promise<ContextRouter>;
@@ -227,6 +293,9 @@ export async function createTestProject(options: {
         webFetcher: extra.webFetcher === undefined ? fetcher : extra.webFetcher,
         ...(extra.codeGraph ? { codeGraph: extra.codeGraph } : {}),
         ...(extra.libraryDocs ? { libraryDocs: extra.libraryDocs } : {}),
+        ...(extra.codeChunker ? { codeChunker: extra.codeChunker } : {}),
+        ...(extra.publicRepo ? { publicRepo: extra.publicRepo } : {}),
+        ...(extra.reranker ? { reranker: extra.reranker } : {}),
         ...(extra.rootDir ? { rootDir: extra.rootDir } : {}),
         now: clock.now,
       });

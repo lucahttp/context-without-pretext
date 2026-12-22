@@ -39,6 +39,13 @@ const indexSchema = z.object({
   lexicalWeight: z.number().min(0).max(1).optional(),
   vectorWeight: z.number().min(0).max(1).optional(),
   minVectorSimilarity: z.number().min(0).max(1).optional(),
+  rerank: z
+    .object({
+      model: z.string().min(1),
+      dtype: z.string().min(1).optional(),
+      topN: z.number().int().min(2).max(100).optional(),
+    })
+    .optional(),
 });
 
 const memorySchema = z.object({
@@ -56,16 +63,42 @@ const webSchema = z.object({
   ttlDays: z.number().int().min(1).max(3650).optional(),
 });
 
+const codeSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("code"),
+  visibility,
+  paths: z.array(z.string().min(1)).min(1),
+});
+
+const repoSlug = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must be owner/name");
+
+const publicCodeSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("public_code"),
+  visibility,
+  adapter: z.literal("github-raw").optional(),
+  repo: repoSlug,
+  ref: z.string().min(1),
+  paths: z.array(z.string().min(1)).min(1),
+  ttlDays: z.number().int().min(1).max(3650).optional(),
+});
+
 const adapterSchema = z
   .object({
     id: z.string().min(1),
-    kind: z.enum(["library_docs", "public_code", "code_graph"]),
+    kind: z.enum(["library_docs", "code_graph"]),
     visibility,
     adapter: z.string().min(1),
   })
   .catchall(z.unknown());
 
-const sourceSchema = z.discriminatedUnion("kind", [memorySchema, webSchema, adapterSchema]);
+const sourceSchema = z.discriminatedUnion("kind", [
+  memorySchema,
+  webSchema,
+  codeSchema,
+  publicCodeSchema,
+  adapterSchema,
+]);
 
 const inputSchema = z.object({
   version: z.literal(1),
@@ -103,6 +136,21 @@ export function parseManifest(raw: unknown): Manifest {
           ttlDays: source.ttlDays ?? 14,
         };
       }
+      if (source.kind === "code") {
+        return { id: source.id, kind: "code", visibility: source.visibility, paths: source.paths };
+      }
+      if (source.kind === "public_code") {
+        return {
+          id: source.id,
+          kind: "public_code",
+          adapter: "github-raw",
+          visibility: source.visibility,
+          repo: source.repo,
+          ref: source.ref,
+          paths: source.paths,
+          ttlDays: source.ttlDays ?? 7,
+        };
+      }
       const { id, kind, visibility: vis, adapter, ...rest } = source;
       const options = Object.keys(rest).length > 0 ? (rest as Record<string, unknown>) : undefined;
       return { id, kind, visibility: vis, adapter, ...(options ? { options } : {}) } as AdapterSource;
@@ -122,6 +170,15 @@ export function parseManifest(raw: unknown): Manifest {
     lexicalWeight: data.index?.lexicalWeight ?? 0.4,
     vectorWeight: data.index?.vectorWeight ?? 0.6,
     minVectorSimilarity: data.index?.minVectorSimilarity ?? 0.2,
+    ...(data.index?.rerank
+      ? {
+          rerank: {
+            model: data.index.rerank.model,
+            ...(data.index.rerank.dtype ? { dtype: data.index.rerank.dtype } : {}),
+            topN: data.index.rerank.topN ?? 20,
+          },
+        }
+      : {}),
   };
   if (index.lexicalWeight + index.vectorWeight <= 0) {
     throw new ManifestError("index.lexicalWeight and index.vectorWeight cannot both be zero");

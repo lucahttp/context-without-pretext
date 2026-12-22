@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-22T02:42:15.833Z",
+  "generatedAt": "2026-12-22T03:15:51.745Z",
   "k": 5,
-  "questions": 20,
+  "questions": 24,
   "rows": [
     {
       "id": "minilm-l6-en",
@@ -11,21 +11,21 @@
       "dims": 384,
       "pooling": "mean",
       "hitRateAtK": 0.75,
-      "mrr": 0.5583,
+      "mrr": 0.5694,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.7292
+        "mrr": 0.7167
       },
       "es": {
-        "hitsAtK": 7,
-        "total": 12,
-        "hitRateAtK": 0.5833,
-        "mrr": 0.4444
+        "hitsAtK": 8,
+        "total": 14,
+        "hitRateAtK": 0.5714,
+        "mrr": 0.4643
       },
-      "avgTokensUsed": 322,
-      "seconds": 0.6
+      "avgTokensUsed": 443,
+      "seconds": 0.7
     },
     {
       "id": "multilingual-minilm",
@@ -35,21 +35,21 @@
       "dims": 384,
       "pooling": "mean",
       "hitRateAtK": 1,
-      "mrr": 0.7708,
+      "mrr": 0.7292,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.7292
+        "mrr": 0.6583
       },
       "es": {
-        "hitsAtK": 12,
-        "total": 12,
+        "hitsAtK": 14,
+        "total": 14,
         "hitRateAtK": 1,
-        "mrr": 0.7986
+        "mrr": 0.7798
       },
-      "avgTokensUsed": 594,
-      "seconds": 0.9
+      "avgTokensUsed": 744,
+      "seconds": 1
     },
     {
       "id": "bge-m3",
@@ -59,21 +59,21 @@
       "dims": 1024,
       "pooling": "cls",
       "hitRateAtK": 1,
-      "mrr": 0.8042,
+      "mrr": 0.75,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.7292
+        "mrr": 0.6417
       },
       "es": {
-        "hitsAtK": 12,
-        "total": 12,
+        "hitsAtK": 14,
+        "total": 14,
         "hitRateAtK": 1,
-        "mrr": 0.8542
+        "mrr": 0.8274
       },
-      "avgTokensUsed": 773,
-      "seconds": 2
+      "avgTokensUsed": 829,
+      "seconds": 2.5
     },
     {
       "id": "embeddinggemma-2",
@@ -83,21 +83,21 @@
       "dims": 768,
       "pooling": "mean",
       "hitRateAtK": 1,
-      "mrr": 0.8292,
+      "mrr": 0.8021,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.7917
+        "mrr": 0.7167
       },
       "es": {
-        "hitsAtK": 12,
-        "total": 12,
+        "hitsAtK": 14,
+        "total": 14,
         "hitRateAtK": 1,
-        "mrr": 0.8542
+        "mrr": 0.8631
       },
-      "avgTokensUsed": 773,
-      "seconds": 6.5
+      "avgTokensUsed": 823,
+      "seconds": 7.7
     },
     {
       "id": "qwen3-embedding-0.6b",
@@ -107,21 +107,21 @@
       "dims": 1024,
       "pooling": "last_token",
       "hitRateAtK": 1,
-      "mrr": 0.8225,
+      "mrr": 0.7826,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.7813
+        "mrr": 0.675
       },
       "es": {
-        "hitsAtK": 12,
-        "total": 12,
+        "hitsAtK": 14,
+        "total": 14,
         "hitRateAtK": 1,
-        "mrr": 0.85
+        "mrr": 0.8595
       },
-      "avgTokensUsed": 773,
-      "seconds": 3.1
+      "avgTokensUsed": 814,
+      "seconds": 3.3
     },
     {
       "id": "f2llm-v2-0.6b",
@@ -131,21 +131,21 @@
       "dims": 1024,
       "pooling": "last_token",
       "hitRateAtK": 1,
-      "mrr": 0.7667,
+      "mrr": 0.7028,
       "en": {
-        "hitsAtK": 8,
-        "total": 8,
+        "hitsAtK": 10,
+        "total": 10,
         "hitRateAtK": 1,
-        "mrr": 0.8542
+        "mrr": 0.7417
       },
       "es": {
-        "hitsAtK": 12,
-        "total": 12,
+        "hitsAtK": 14,
+        "total": 14,
         "hitRateAtK": 1,
-        "mrr": 0.7083
+        "mrr": 0.675
       },
-      "avgTokensUsed": 744,
-      "seconds": 4.1
+      "avgTokensUsed": 827,
+      "seconds": 4.2
     }
   ]
 }

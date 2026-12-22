@@ -3,7 +3,7 @@ version: 1
 project: context-router
 
 embedding:
-  # Best MRR in eval/bakeoff-results.json (hit@5 20/20, MRR 0.829 on 20 EN + ES questions). Apache-2.0, 768 dims, ~314 MB q8.
+  # Best MRR in eval/bakeoff-results.json (hit@5 24/24, MRR 0.802 on 24 EN + ES memory questions). Apache-2.0, 768 dims, ~314 MB q8.
   # Lighter alternative: Xenova/paraphrase-multilingual-MiniLM-L12-v2 (384 dims, ~118 MB, mean pooling, no prefixes).
   provider: transformers
   model: onnx-community/embeddinggemma-2-ONNX
@@ -24,6 +24,11 @@ index:
   lexicalWeight: 0.4
   vectorWeight: 0.6
   minVectorSimilarity: 0.2
+  # Optional cross-encoder reranker applied to the top candidates after RRF. Remove this block to go RRF-only.
+  rerank:
+    model: onnx-community/bge-reranker-v2-m3-ONNX
+    dtype: q8
+    topN: 20
 
 sources:
   - id: memory
@@ -32,6 +37,12 @@ sources:
     paths:
       - "docs/**/*.md"
       - "context/notes/**/*.md"
+
+  - id: code
+    kind: code
+    visibility: private
+    paths:
+      - "src/**/*.ts" # chunked by top-level symbol with tree-sitter
 
   - id: web
     kind: web

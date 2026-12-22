@@ -93,3 +93,76 @@ questions:
     lang: es
     query: "Para entender el código y las APIs de terceros, ¿el sistema se apoya en otro servidor en lugar de indexarlo todo él?"
     gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+  - id: c-01
+    query: "Where is rrfFuse implemented and how does it rank the fused results?"
+    scope: code
+    gold_paths: ["src/core/ranking.ts"]
+    gold_titles: ["rrfFuse"]
+
+  - id: c-02
+    lang: es
+    query: "¿Dónde está implementada rrfFuse y cómo se calcula el ranking fusionado?"
+    scope: code
+    gold_paths: ["src/core/ranking.ts"]
+    gold_titles: ["rrfFuse"]
+
+  - id: c-03
+    query: "How does chunkMarkdown split a Markdown document into sections by heading?"
+    scope: code
+    gold_paths: ["src/core/chunking.ts"]
+    gold_titles: ["chunkMarkdown"]
+
+  - id: c-04
+    lang: es
+    query: "¿Cómo parte chunkMarkdown un documento Markdown en secciones por encabezados?"
+    scope: code
+    gold_paths: ["src/core/chunking.ts"]
+    gold_titles: ["chunkMarkdown"]
+
+  - id: c-05
+    query: "How does replaceFile atomically replace a file in the index inside a SQLite transaction?"
+    scope: code
+    gold_paths: ["src/adapters/turso-store.ts"]
+    gold_titles: ["replaceFile"]
+
+  - id: c-06
+    lang: es
+    query: "¿Cómo se reemplaza un archivo del índice de forma atómica para que no quede a medias si algo falla?"
+    scope: code
+    gold_paths: ["src/adapters/turso-store.ts"]
+    gold_titles: ["replaceFile"]
+
+  - id: c-07
+    query: "Which function registers the tools that the MCP server exposes to clients?"
+    scope: code
+    gold_paths: ["src/mcp/app.ts"]
+    gold_titles: ["createMcpServer"]
+
+  - id: c-08
+    lang: es
+    query: "¿Dónde se dan de alta las herramientas que el servidor MCP le ofrece al cliente?"
+    scope: code
+    gold_paths: ["src/mcp/app.ts"]
+    gold_titles: ["createMcpServer"]
+
+  - id: c-09
+    query: "How do I know whether a concept was checked by a person or by a machine, and how long before it counts as out of date?"
+    scope: memory
+    gold_paths: ["docs/okf-lifecycle.md"]
+
+  - id: c-10
+    lang: es
+    query: "¿Qué diferencia hay entre conceptos verificados por humanos y por máquinas, y qué significa stale_after?"
+    scope: memory
+    gold_paths: ["docs/okf-lifecycle.md"]
+
+  - id: c-11
+    query: "What happens when a concept is marked obsolete and points to another one that replaces it?"
+    scope: memory
+    gold_paths: ["docs/okf-lifecycle.md"]
+
+  - id: c-12
+    lang: es
+    query: "Si un concepto quedó marcado como obsoleto y apunta a otro que lo sustituye, ¿qué se hace con él?"
+    scope: memory
+    gold_paths: ["docs/okf-lifecycle.md"]

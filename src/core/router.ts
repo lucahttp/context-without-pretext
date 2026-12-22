@@ -1,11 +1,22 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { access, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { glob } from "tinyglobby";
 import { stringify as yamlStringify } from "yaml";
 import { chunkMarkdown, estimateTokens, okfVersion } from "./chunking.js";
+import { chunkPlainText, CODE_IGNORE, isMarkdownPath, languageForPath } from "./code.js";
 import { sha256Hex } from "./hashing.js";
 import { acquireLock } from "./lock.js";
-import type { CodeGraphAdapter, Embedder, LibraryDocsAdapter, Store, WebFetcher } from "./ports.js";
+import { deriveOkfMeta, isOkfStale } from "./okf.js";
+import type {
+  CodeChunker,
+  CodeGraphAdapter,
+  Embedder,
+  LibraryDocsAdapter,
+  PublicRepoFetcher,
+  Reranker,
+  Store,
+  WebFetcher,
+} from "./ports.js";
 import { rrfFuse, trimToBudget } from "./ranking.js";
 import {
   chunkKey,
@@ -13,13 +24,17 @@ import {
   type AdapterSource,
   type ChunkDraft,
   type ChunkInput,
+  type CodeSource,
   type DocsResponse,
   type HealthReport,
   type IndexedKind,
   type Manifest,
   type MemorySource,
+  type OkfStatus,
+  type OkfStored,
   type PendingSource,
   type Profile,
+  type PublicCodeSource,
   type SearchFilter,
   type SearchHit,
   type SearchOptions,
@@ -42,17 +57,27 @@ export interface ContextRouterOptions {
   store: Store;
   embedder: Embedder;
   webFetcher?: WebFetcher;
+  /** Symbol-aware code chunker (tree-sitter WASM in production). */
+  codeChunker?: CodeChunker;
+  /** Remote fetcher for public_code sources (GitHub raw in production). */
+  publicRepo?: PublicRepoFetcher;
+  /** Cross-encoder reranker applied after RRF when the manifest configures index.rerank. */
+  reranker?: Reranker;
   /** Query-time adapters; wired by the composition root when the manifest declares them. */
   codeGraph?: CodeGraphAdapter;
   libraryDocs?: LibraryDocsAdapter;
   now?: () => Date;
 }
 
+type IndexedSource = MemorySource | WebSource | CodeSource | PublicCodeSource;
+
 const MEMORY_IGNORE = ["**/node_modules/**", "**/.git/**", "**/.context/**", "**/dist/**"];
 const DAY_MS = 86_400_000;
+const INDEXED_KINDS: IndexedKind[] = ["memory", "web", "public_code", "code"];
+const KIND_PRIORITY: Record<IndexedKind, number> = { memory: 0, web: 1, public_code: 2, code: 3 };
 
-function isIndexedSource(source: SourceDecl): source is Extract<SourceDecl, { kind: IndexedKind }> {
-  return source.kind === "memory" || source.kind === "web";
+function isIndexedSource(source: SourceDecl): source is IndexedSource {
+  return source.kind === "memory" || source.kind === "web" || source.kind === "code" || source.kind === "public_code";
 }
 
 function isFresh(fetchedAt: string, ttlDays: number, now: Date): boolean {
@@ -62,7 +87,7 @@ function isFresh(fetchedAt: string, ttlDays: number, now: Date): boolean {
 
 /**
  * Core of the context router: manifest-driven sync, hybrid retrieval, citations, ACL.
- * Imports only core modules; storage, embeddings, web fetching and MCP are injected ports.
+ * Imports only core modules; storage, embeddings, fetchers, chunkers, reranker and MCP are injected ports.
  */
 export class ContextRouter {
   readonly manifest: Manifest;
@@ -74,6 +99,9 @@ export class ContextRouter {
   private readonly store: Store;
   private readonly embedder: Embedder;
   private readonly webFetcher: WebFetcher | undefined;
+  private readonly codeChunker: CodeChunker | undefined;
+  private readonly publicRepo: PublicRepoFetcher | undefined;
+  private readonly reranker: Reranker | undefined;
   private readonly codeGraph: CodeGraphAdapter | undefined;
   private readonly libraryDocs: LibraryDocsAdapter | undefined;
   private readonly now: () => Date;
@@ -89,6 +117,9 @@ export class ContextRouter {
     this.store = options.store;
     this.embedder = options.embedder;
     this.webFetcher = options.webFetcher;
+    this.codeChunker = options.codeChunker;
+    this.publicRepo = options.publicRepo;
+    this.reranker = options.reranker;
     this.codeGraph = options.codeGraph;
     this.libraryDocs = options.libraryDocs;
     this.now = options.now ?? (() => new Date());
@@ -209,8 +240,13 @@ export class ContextRouter {
       const nowIso = now.toISOString();
       const pending: PendingSource[] = [];
       const declaredPaths = new Set<string>();
+      const realRoot = await realpath(this.rootDir);
+      const insideRoot = (realPath: string): boolean => {
+        const rel = relative(realRoot, realPath);
+        return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+      };
       const sources = this.manifest.sources.filter(
-        (source): source is MemorySource | WebSource =>
+        (source): source is IndexedSource =>
           isIndexedSource(source) && (this.profile === "private" || source.visibility === "public"),
       );
       let indexedFiles = 0;
@@ -226,10 +262,19 @@ export class ContextRouter {
             dot: false,
             ignore: MEMORY_IGNORE,
           });
-          const paths = [...new Set(matched.map((p) => p.replace(/\\/g, "/")))].sort();
+          const inside: string[] = [];
+          for (const rawPath of [...new Set(matched.map((p) => p.replace(/\\/g, "/")))].sort()) {
+            const real = await realpath(join(this.rootDir, rawPath)).catch(() => null);
+            if (!real || !insideRoot(real)) {
+              // Never follow globs or symlinks outside the repository root.
+              skippedFiles += 1;
+              continue;
+            }
+            inside.push(rawPath);
+          }
           const rawByPath = new Map<string, Buffer>();
           const bundleRoots: string[] = [];
-          for (const relPath of paths) {
+          for (const relPath of inside) {
             const raw = await readFile(join(this.rootDir, relPath));
             rawByPath.set(relPath, raw);
             if (relPath === "index.md" || relPath.endsWith("/index.md")) {
@@ -244,7 +289,7 @@ export class ContextRouter {
             if (base !== "index.md" && base !== "log.md") return false;
             return bundleRoots.some((root) => root === "" || relPath.startsWith(`${root}/`));
           };
-          for (const relPath of paths) {
+          for (const relPath of inside) {
             if (isReserved(relPath)) {
               skippedFiles += 1;
               continue;
@@ -264,13 +309,69 @@ export class ContextRouter {
               skippedFiles += 1;
               continue;
             }
-            const drafts = chunkMarkdown(raw.toString("utf8"), this.manifest.chunker, basename(relPath));
-            const chunks = await this.buildChunks(source.id, relPath, "memory", source.visibility, drafts);
+            const text = raw.toString("utf8");
+            const okf = deriveOkfMeta(text);
+            const drafts = chunkMarkdown(text, this.manifest.chunker, basename(relPath));
+            const chunks = await this.buildChunks(source.id, relPath, "memory", source.visibility, drafts, okf.status);
             await this.store.replaceFile(
               {
                 path: relPath,
                 sourceId: source.id,
                 kind: "memory",
+                visibility: source.visibility,
+                contentHash: hash,
+                chunkCount: chunks.length,
+                indexedAt: nowIso,
+                fetchedAt: nowIso,
+                ttlDays: null,
+                okf,
+              },
+              chunks,
+            );
+            indexedFiles += 1;
+            indexedChunks += chunks.length;
+          }
+          continue;
+        }
+
+        if (source.kind === "code") {
+          const matched = await glob(source.paths, {
+            cwd: this.rootDir,
+            onlyFiles: true,
+            dot: false,
+            ignore: CODE_IGNORE,
+          });
+          for (const relPath of [...new Set(matched.map((p) => p.replace(/\\/g, "/")))].sort()) {
+            const real = await realpath(join(this.rootDir, relPath)).catch(() => null);
+            if (!real || !insideRoot(real)) {
+              skippedFiles += 1;
+              continue;
+            }
+            declaredPaths.add(relPath);
+            const raw = await readFile(real);
+            const hash = sha256Hex(raw);
+            const existing = await this.store.getFile(relPath);
+            if (
+              existing &&
+              existing.sourceId === source.id &&
+              existing.visibility === source.visibility &&
+              existing.kind === "code" &&
+              existing.contentHash === hash
+            ) {
+              skippedFiles += 1;
+              continue;
+            }
+            const text = raw.toString("utf8");
+            const language = languageForPath(relPath) ?? "text";
+            const drafts = this.codeChunker
+              ? await this.codeChunker.chunk({ path: relPath, language, source: text, cfg: this.manifest.chunker })
+              : chunkPlainText(text, this.manifest.chunker, basename(relPath));
+            const chunks = await this.buildChunks(source.id, relPath, "code", source.visibility, drafts);
+            await this.store.replaceFile(
+              {
+                path: relPath,
+                sourceId: source.id,
+                kind: "code",
                 visibility: source.visibility,
                 contentHash: hash,
                 chunkCount: chunks.length,
@@ -286,6 +387,85 @@ export class ContextRouter {
           continue;
         }
 
+        if (source.kind === "public_code") {
+          const keyFor = (repoPath: string): string => `gh:${source.repo}@${source.ref}:${repoPath}`;
+          let listed: string[] | null = null;
+          try {
+            if (!this.publicRepo) throw new Error("no public repository fetcher configured");
+            listed = await this.publicRepo.listFiles(source.repo, source.ref, source.paths);
+          } catch (err) {
+            pending.push({ sourceId: source.id, kind: "public_code", target: `${source.repo}@${source.ref}`, error: errorMessage(err) });
+            // Listing failed: protect files already indexed for this source from pruning.
+            for (const file of await this.store.listFiles()) {
+              if (file.sourceId === source.id) declaredPaths.add(file.path);
+            }
+          }
+          for (const repoPath of listed ?? []) {
+            const key = keyFor(repoPath);
+            declaredPaths.add(key);
+            const existing = await this.store.getFile(key);
+            const sameOwner =
+              existing !== null &&
+              existing.sourceId === source.id &&
+              existing.visibility === source.visibility &&
+              existing.kind === "public_code";
+            if (sameOwner && existing.ttlDays !== null && isFresh(existing.fetchedAt, existing.ttlDays, now)) {
+              skippedFiles += 1;
+              continue;
+            }
+            try {
+              const text = await this.publicRepo!.fetchFile(source.repo, source.ref, repoPath);
+              const hash = sha256Hex(text);
+              if (sameOwner && existing.contentHash === hash) {
+                await this.store.touchFile(key, nowIso);
+                skippedFiles += 1;
+                continue;
+              }
+              let drafts: ChunkDraft[];
+              let okf: OkfStored | undefined;
+              let status: OkfStatus = "stable";
+              if (isMarkdownPath(repoPath)) {
+                okf = deriveOkfMeta(text);
+                status = okf.status;
+                drafts = chunkMarkdown(text, this.manifest.chunker, repoPath.split("/").pop() ?? repoPath);
+              } else {
+                const language = languageForPath(repoPath);
+                drafts =
+                  language && this.codeChunker
+                    ? await this.codeChunker.chunk({ path: repoPath, language, source: text, cfg: this.manifest.chunker })
+                    : chunkPlainText(text, this.manifest.chunker, repoPath.split("/").pop() ?? repoPath);
+              }
+              const chunks = await this.buildChunks(source.id, key, "public_code", source.visibility, drafts, status);
+              await this.store.replaceFile(
+                {
+                  path: key,
+                  sourceId: source.id,
+                  kind: "public_code",
+                  visibility: source.visibility,
+                  contentHash: hash,
+                  chunkCount: chunks.length,
+                  indexedAt: nowIso,
+                  fetchedAt: nowIso,
+                  ttlDays: source.ttlDays,
+                  ...(okf ? { okf } : {}),
+                },
+                chunks,
+              );
+              indexedFiles += 1;
+              indexedChunks += chunks.length;
+            } catch (err) {
+              pending.push({
+                sourceId: source.id,
+                kind: "public_code",
+                target: `${source.repo}@${source.ref}:${repoPath}`,
+                error: errorMessage(err),
+              });
+            }
+          }
+          continue;
+        }
+
+        // web source
         for (const url of source.urls) {
           declaredPaths.add(url);
           const existing = await this.store.getFile(url);
@@ -368,6 +548,7 @@ export class ContextRouter {
     kind: IndexedKind,
     visibility: Visibility,
     drafts: ChunkDraft[],
+    status: OkfStatus = "stable",
   ): Promise<ChunkInput[]> {
     if (drafts.length === 0) return [];
     const vectors = await this.embedder.embed(
@@ -388,11 +569,12 @@ export class ContextRouter {
         tokens: draft.tokens,
         contentHash: sha256Hex(draft.content),
         embedding: vector,
+        status,
       };
     });
   }
 
-  /** Hybrid BM25 + vector search fused with RRF, filtered by the active profile. */
+  /** Hybrid BM25 + vector search fused with RRF, optional rerank, filtered by the active profile. */
   async search(options: SearchOptions): Promise<SearchResponse> {
     const query = options.query.trim();
     const limit = Math.min(50, Math.max(1, options.limit ?? 8));
@@ -402,47 +584,68 @@ export class ContextRouter {
       return { profile: this.profile, query, hits: [], tokensUsed: 0, notes: ["empty query"] };
     }
     const scope = options.scope ?? "auto";
-    const filter: SearchFilter =
-      scope === "auto" ? { profile: this.profile } : { profile: this.profile, kind: scope };
+    const includeDeprecated = options.includeDeprecated === true;
+    const rerankConfig = this.manifest.index.rerank;
+    const candidateLimit = rerankConfig ? Math.max(limit, rerankConfig.topN) : limit;
 
-    const lexical = await this.store.searchLexical(query, filter, 50);
-    let vectorKeys: string[] = [];
+    // Embed the query once; a vector failure degrades gracefully to lexical-only.
+    let queryVector: number[] | undefined;
     if (this.manifest.index.vectorWeight > 0) {
       try {
-        const [queryVector] = await this.embedder.embed([query], "query");
-        if (queryVector) {
-          const vectorHits = await this.store.searchVector(queryVector, filter, 50);
-          const maxDistance = 1 - this.manifest.index.minVectorSimilarity + 1e-9;
-          vectorKeys = vectorHits.filter((hit) => hit.distance <= maxDistance).map((hit) => hit.chunkKey);
-        }
+        const [vector] = await this.embedder.embed([query], "query");
+        queryVector = vector;
       } catch (err) {
         notes.push(`vector search unavailable: ${errorMessage(err)}`);
       }
     }
 
-    const fused = rrfFuse(
-      [
-        { keys: lexical.map((hit) => hit.chunkKey), weight: this.manifest.index.lexicalWeight },
-        { keys: vectorKeys, weight: this.manifest.index.vectorWeight },
-      ],
-      this.manifest.index.rrfK,
-    );
+    // Auto scope runs one lexical + one vector list PER indexed kind, then fuses all lists with RRF.
+    // This keeps a large code corpus from flooding prose results (and vice versa).
+    const kinds: Array<IndexedKind | undefined> = scope === "auto" ? INDEXED_KINDS : [scope];
+    const lists: Array<{ keys: string[]; weight: number }> = [];
+    for (const kind of kinds) {
+      const filter: SearchFilter = {
+        profile: this.profile,
+        ...(kind ? { kind } : {}),
+        ...(includeDeprecated ? { includeDeprecated: true } : {}),
+      };
+      const lexical = await this.store.searchLexical(query, filter, 25);
+      lists.push({ keys: lexical.map((hit) => hit.chunkKey), weight: this.manifest.index.lexicalWeight });
+      if (queryVector) {
+        const vectorHits = await this.store.searchVector(queryVector, filter, 25);
+        const maxDistance = 1 - this.manifest.index.minVectorSimilarity + 1e-9;
+        lists.push({
+          keys: vectorHits.filter((hit) => hit.distance <= maxDistance).map((hit) => hit.chunkKey),
+          weight: this.manifest.index.vectorWeight,
+        });
+      }
+    }
+    const fused = rrfFuse(lists, this.manifest.index.rrfK);
     const ranked = [...fused.entries()]
       .sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]))
-      .slice(0, limit);
+      .slice(0, candidateLimit);
     const chunkMap = new Map(
       (await this.store.getChunks(ranked.map(([key]) => key))).map((chunk) => [chunk.chunkKey, chunk]),
     );
 
-    const hits: SearchHit[] = [];
+    const hitsByKey: SearchHit[] = [];
+    // Defense in depth: the store already filters, the core filters again. Only visible candidates reach the reranker.
+    const now = this.now();
+    const fileCache = new Map<string, Awaited<ReturnType<Store["getFile"]>>>();
     for (const [key, entry] of ranked) {
       const chunk = chunkMap.get(key);
       if (!chunk) continue;
-      // Defense in depth: the store already filters, the core filters again.
       if (this.profile === "public" && chunk.visibility !== "public") continue;
+      if (!includeDeprecated && (chunk.status === "deprecated" || chunk.status === "unknown")) continue;
+      let file = fileCache.get(chunk.path);
+      if (file === undefined) {
+        file = await this.store.getFile(chunk.path);
+        fileCache.set(chunk.path, file);
+      }
+      const okf = file?.okf;
       const lexicalRank = entry.ranks[0] ?? null;
       const vectorRank = entry.ranks[1] ?? null;
-      hits.push({
+      hitsByKey.push({
         chunkKey: chunk.chunkKey,
         sourceId: chunk.sourceId,
         kind: chunk.kind,
@@ -455,10 +658,50 @@ export class ContextRouter {
         matched: lexicalRank !== null && vectorRank !== null ? "both" : lexicalRank !== null ? "lexical" : "vector",
         lexicalRank,
         vectorRank,
+        status: chunk.status,
+        ...(okf?.type ? { conceptType: okf.type } : {}),
+        ...(okf ? { trust: okf.trust, tags: okf.tags, stale: isOkfStale(okf, now) } : {}),
       });
     }
 
-    const trimmed = trimToBudget(hits, budgetTokens);
+    // Deterministic tie-break across kinds: curated prose before public code before raw code.
+    const hits = hitsByKey.sort(
+      (a, b) =>
+        b.score - a.score ||
+        (KIND_PRIORITY[a.kind as IndexedKind] ?? 9) - (KIND_PRIORITY[b.kind as IndexedKind] ?? 9) ||
+        a.chunkKey.localeCompare(b.chunkKey),
+    );
+
+    let ordered = hits;
+    if (rerankConfig && this.reranker && hits.length > 1) {
+      try {
+        const scores = await this.reranker.score(
+          query,
+          hits.map((hit) => `${hit.title}\n\n${hit.content}`),
+        );
+        if (scores.length !== hits.length) {
+          throw new Error(`reranker returned ${scores.length} scores for ${hits.length} candidates`);
+        }
+        ordered = hits
+          .map((hit, index) => ({ ...hit, rerankScore: Number((scores[index] ?? 0).toFixed(6)) }))
+          .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0) || b.score - a.score);
+      } catch (err) {
+        notes.push(`rerank unavailable: ${errorMessage(err)}`);
+      }
+    }
+
+    // At most 2 chunks with the same path+title (long symbols are split into parts) so one function cannot flood results.
+    const seenPerTitle = new Map<string, number>();
+    const picked: SearchHit[] = [];
+    for (const hit of ordered) {
+      const key = `${hit.path}#${hit.title}`;
+      const count = seenPerTitle.get(key) ?? 0;
+      if (count >= 2) continue;
+      seenPerTitle.set(key, count + 1);
+      picked.push(hit);
+      if (picked.length >= limit) break;
+    }
+    const trimmed = trimToBudget(picked, budgetTokens);
     const tokensUsed = trimmed.reduce((sum, hit) => sum + hit.tokens, 0);
     if ((await this.store.getMeta("manifest_hash")) !== this.manifestHash) {
       notes.push("index is stale relative to the manifest: run context_sync");
@@ -542,8 +785,38 @@ export class ContextRouter {
         : allPending;
     const now = this.now();
     const stale = files
-      .filter((file) => file.kind === "web" && file.ttlDays !== null && !isFresh(file.fetchedAt, file.ttlDays, now))
+      .filter(
+        (file) =>
+          (file.kind === "web" || file.kind === "public_code") &&
+          file.ttlDays !== null &&
+          !isFresh(file.fetchedAt, file.ttlDays, now),
+      )
       .map((file) => ({ path: file.path, fetchedAt: file.fetchedAt, ttlDays: file.ttlDays as number }));
+    const okf: HealthReport["okf"] = {
+      concepts: 0,
+      byType: {},
+      byStatus: {},
+      byTrust: {},
+      stale: [],
+      invalidStaleAfter: [],
+      superseded: [],
+    };
+    for (const file of files) {
+      const meta = file.okf;
+      if (!meta) continue;
+      if (meta.type) {
+        okf.concepts += 1;
+        okf.byType[meta.type] = (okf.byType[meta.type] ?? 0) + 1;
+      }
+      okf.byStatus[meta.status] = (okf.byStatus[meta.status] ?? 0) + 1;
+      okf.byTrust[meta.trust] = (okf.byTrust[meta.trust] ?? 0) + 1;
+      if (meta.invalidStaleAfter) {
+        okf.invalidStaleAfter.push({ path: file.path, value: meta.invalidStaleAfter });
+      } else if (meta.staleAfter && isOkfStale(meta, now)) {
+        okf.stale.push({ path: file.path, staleAfter: meta.staleAfter });
+      }
+      if (meta.supersededBy) okf.superseded.push({ path: file.path, supersededBy: meta.supersededBy });
+    }
     const declared = this.manifest.sources
       .filter((source) => this.profile === "private" || source.visibility === "public")
       .map((source) => ({
@@ -551,7 +824,7 @@ export class ContextRouter {
         kind: source.kind,
         visibility: source.visibility,
         mode: isIndexedSource(source) ? ("indexed" as const) : ("adapter" as const),
-        ...(source.kind === "library_docs" || source.kind === "public_code" || source.kind === "code_graph"
+        ...(source.kind === "library_docs" || source.kind === "code_graph"
           ? {
               adapter: source.adapter,
               wired:
@@ -581,6 +854,7 @@ export class ContextRouter {
       declared,
       pending,
       stale,
+      okf,
       lastSyncAt: await this.store.getMeta("last_sync_at"),
     };
   }

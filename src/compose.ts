@@ -2,10 +2,21 @@ import { resolve } from "node:path";
 import { CodebaseMemoryCliAdapter } from "./adapters/cbm-graph.js";
 import { createEmbedder } from "./adapters/embedders.js";
 import { FirecrawlLocalFetcher } from "./adapters/firecrawl-web.js";
+import { GitHubRawFetcher } from "./adapters/github-public.js";
 import { NeuledgeContextCliAdapter } from "./adapters/neuledge-docs.js";
+import { TransformersReranker } from "./adapters/transformers-reranker.js";
+import { TreeSitterCodeChunker } from "./adapters/tree-sitter-code.js";
 import { TursoStore } from "./adapters/turso-store.js";
 import { loadManifest } from "./core/manifest.js";
-import type { CodeGraphAdapter, Embedder, LibraryDocsAdapter, WebFetcher } from "./core/ports.js";
+import type {
+  CodeChunker,
+  CodeGraphAdapter,
+  Embedder,
+  LibraryDocsAdapter,
+  PublicRepoFetcher,
+  Reranker,
+  WebFetcher,
+} from "./core/ports.js";
 import { ContextRouter } from "./core/router.js";
 import type { AdapterSource, Manifest, Profile } from "./core/types.js";
 
@@ -23,11 +34,20 @@ export interface OpenRouterOptions {
   embedder?: Embedder;
   codeGraph?: CodeGraphAdapter;
   libraryDocs?: LibraryDocsAdapter;
+  codeChunker?: CodeChunker;
+  publicRepo?: PublicRepoFetcher;
+  reranker?: Reranker;
   now?: () => Date;
 }
 
-function findAdapterSource(manifest: Manifest, kind: "code_graph" | "library_docs", adapter: string): AdapterSource | undefined {
-  return manifest.sources.find((source): source is AdapterSource => source.kind === kind && source.adapter === adapter);
+function findAdapterSource(
+  manifest: Manifest,
+  kind: "code_graph" | "library_docs",
+  adapter: string,
+): AdapterSource | undefined {
+  return manifest.sources.find(
+    (source): source is AdapterSource => source.kind === kind && source.adapter === adapter,
+  );
 }
 
 function buildCodeGraph(manifest: Manifest): CodeGraphAdapter | undefined {
@@ -44,6 +64,15 @@ function buildLibraryDocs(manifest: Manifest, rootDir: string): LibraryDocsAdapt
   });
 }
 
+function buildReranker(manifest: Manifest): Reranker | undefined {
+  const rerank = manifest.index.rerank;
+  if (!rerank) return undefined;
+  return new TransformersReranker({
+    model: rerank.model,
+    ...(rerank.dtype ? { dtype: rerank.dtype } : {}),
+  });
+}
+
 /** Composition root: the only place where core is wired to concrete adapters. */
 export async function openContextRouter(options: OpenRouterOptions = {}): Promise<ContextRouter> {
   const manifestPath = resolve(options.manifestPath ?? DEFAULT_MANIFEST);
@@ -52,11 +81,19 @@ export async function openContextRouter(options: OpenRouterOptions = {}): Promis
   const rootDir = options.rootDir ? resolve(options.rootDir) : loaded.rootDir;
   const embedder = options.embedder ?? createEmbedder(loaded.manifest.embedding);
   const store = await TursoStore.open(dbPath);
-  await store.init({ model: embedder.model, dims: embedder.dims });
+  await store.init({
+    model: embedder.model,
+    dims: embedder.dims,
+    chunker: `${loaded.manifest.chunker.maxTokens}:${loaded.manifest.chunker.overlapTokens}`,
+  });
   const webFetcher =
     options.webFetcher === null ? undefined : (options.webFetcher ?? new FirecrawlLocalFetcher());
   const codeGraph = options.codeGraph ?? buildCodeGraph(loaded.manifest);
   const libraryDocs = options.libraryDocs ?? buildLibraryDocs(loaded.manifest, rootDir);
+  const codeChunker = options.codeChunker ?? new TreeSitterCodeChunker();
+  const hasPublicCode = loaded.manifest.sources.some((source) => source.kind === "public_code");
+  const publicRepo = options.publicRepo ?? (hasPublicCode ? new GitHubRawFetcher() : undefined);
+  const reranker = options.reranker ?? buildReranker(loaded.manifest);
   return new ContextRouter({
     manifest: loaded.manifest,
     manifestHash: loaded.hash,
@@ -69,6 +106,9 @@ export async function openContextRouter(options: OpenRouterOptions = {}): Promis
     ...(webFetcher ? { webFetcher } : {}),
     ...(codeGraph ? { codeGraph } : {}),
     ...(libraryDocs ? { libraryDocs } : {}),
+    codeChunker,
+    ...(publicRepo ? { publicRepo } : {}),
+    ...(reranker ? { reranker } : {}),
     ...(options.now ? { now: options.now } : {}),
   });
 }

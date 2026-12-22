@@ -13,7 +13,7 @@ const questionSchema = z
     lang: z.enum(["en", "es"]).default("en"),
     gold_paths: z.array(z.string().min(1)).optional(),
     gold_titles: z.array(z.string().min(1)).optional(),
-    scope: z.enum(["auto", "memory", "web"]).optional(),
+    scope: z.enum(["auto", "memory", "web", "code", "public_code"]).optional(),
   })
   .refine((q) => (q.gold_paths?.length ?? 0) + (q.gold_titles?.length ?? 0) > 0, {
     message: "each question needs gold_paths or gold_titles",

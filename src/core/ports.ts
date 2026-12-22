@@ -1,4 +1,6 @@
 import type {
+  ChunkDraft,
+  ChunkerConfig,
   ChunkInput,
   DocsHit,
   FileState,
@@ -12,7 +14,8 @@ import type {
 
 /** Persistence port. The core never imports a database driver. */
 export interface Store {
-  init(embedding: { model: string; dims: number }): Promise<void>;
+  /** Ensure schema. Any change in the embedding or chunker signature drops the derived tables (full rebuild). */
+  init(embedding: { model: string; dims: number; chunker?: string }): Promise<void>;
   close(): Promise<void>;
   getMeta(key: string): Promise<string | null>;
   setMeta(key: string, value: string): Promise<void>;
@@ -62,4 +65,22 @@ export interface LibraryDocsAdapter {
     topic: string;
     version?: string;
   }): Promise<{ library: string; version?: string; results: DocsHit[] }>;
+}
+
+/** Symbol-aware code chunking port (tree-sitter WASM in production, plain fallback in core). */
+export interface CodeChunker {
+  chunk(request: { path: string; language: string; source: string; cfg: ChunkerConfig }): Promise<ChunkDraft[]>;
+}
+
+/** Remote public repository port (GitHub raw in production, fakes in tests). */
+export interface PublicRepoFetcher {
+  readonly name: string;
+  listFiles(repo: string, ref: string, patterns: string[]): Promise<string[]>;
+  fetchFile(repo: string, ref: string, path: string): Promise<string>;
+}
+
+/** Cross-encoder reranker port (transformers.js sequence classification in production). */
+export interface Reranker {
+  readonly name: string;
+  score(query: string, documents: string[]): Promise<number[]>;
 }
