@@ -48,7 +48,7 @@ The repo is a Claude Code plugin and its own marketplace; the skill and MCP serv
 /plugin install context-without-pretext --marketplace lucahttp/context-without-pretext
 ```
 
-Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout. The MCP server appears as `plugin:context-without-pretext:context-router`.
+Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout (`node scripts/cli.mjs setup claude` prints these commands too). The MCP server appears as `plugin:context-without-pretext:context-router`.
 
 ### GitHub Copilot
 
