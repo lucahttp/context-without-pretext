@@ -43,22 +43,24 @@ With the repository's full default manifest: **private = 6 tools** (search, heal
 
 ## CLI
 
-`node scripts/cli.mjs <command>` (or `npm run dev -- <command>` with tsx, or `context-router` after `npm link`):
+From the checkout, `npm link` puts `context-router` on your PATH (npm's global bin directory). Without linking, use `node scripts/cli.mjs <command>` or `npm run dev -- <command>` (tsx, no build).
 
 ```bash
-node scripts/cli.mjs setup <vscode|copilot|opencode|claude> [--dir DIR]   # write client config + skill
-node scripts/cli.mjs init [--force]          # write starter ./context.index.yaml
-node scripts/cli.mjs health [--json]
-node scripts/cli.mjs sync [--offline]
-node scripts/cli.mjs search "<query>" [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
-node scripts/cli.mjs docs <library> <topic...> [--version V] [--limit N] [--budget TOKENS] [--json]
-node scripts/cli.mjs trace <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
-node scripts/cli.mjs remember --title T --content C [--description D] [--tag TAG]...
-node scripts/cli.mjs mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
-node scripts/cli.mjs eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
+context-router setup <vscode|copilot|opencode|claude> [--dir DIR]   # write client config + skill
+context-router init [--force]          # write starter ./context.index.yaml
+context-router health [--json]
+context-router sync [--offline]
+context-router search "<query>" [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
+context-router docs <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
+context-router trace <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
+context-router remember --title T --content C [--description D] [--tag TAG]...
+context-router mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
+context-router eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
 ```
 
-Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--help`.
+Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
+
+`setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the skill into `.claude/skills/context-without-pretext/SKILL.md` with `${CLAUDE_PLUGIN_ROOT}` replaced by this checkout's path. `setup claude` only prints the plugin install commands.
 
 ## Manifest
 

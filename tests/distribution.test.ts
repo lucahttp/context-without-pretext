@@ -253,7 +253,11 @@ describe("distribution: skill and client packaging", () => {
       expect(existsSync(join(repoRoot, doc)), doc).toBe(true);
     }
     expect(readme).toContain("/plugin install context-without-pretext --marketplace lucahttp/context-without-pretext");
-    expect(readme).toContain("setup vscode");
+    expect(readme).toContain("npm link");
+    expect(readme).toContain("context-router setup vscode");
+    expect(readme).toContain("context-router setup copilot");
+    expect(readme).toContain("context-router setup opencode");
+    expect(readme).toContain("node scripts/cli.mjs");
     expect(readme).toContain("copilot mcp add context-router");
     for (const heading of ["## Quick start", "## Install", "## Tools", "## How it works", "## Comparisons and evaluation"]) {
       expect(readme).toContain(heading);

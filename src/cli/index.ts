@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_DB, DEFAULT_MANIFEST, openContextRouter } from "../compose.js";
@@ -12,7 +13,7 @@ Usage:
   context-router init     [--force] [--manifest FILE]
   context-router sync     [--manifest FILE] [--db FILE] [--offline]
   context-router search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
-  context-router docs     <library> <topic...> [--version V] [--limit N] [--budget TOKENS] [--json]
+  context-router docs     <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
   context-router trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
   context-router health   [--json]
   context-router remember --title T --content C [--description D] [--tag TAG]...
@@ -28,7 +29,19 @@ Options:
   --offline         Disable remote fetching during sync
   --force           With init: overwrite an existing manifest
   --json            Machine-readable output
+  --version, -v     Print the version
 `;
+
+function packageVersion(): string {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+      version?: unknown;
+    };
+    return typeof parsed.version === "string" ? parsed.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 function parseProfile(value: string | undefined): Profile {
   const profile = value ?? process.env.CONTEXT_PROFILE ?? "private";
@@ -72,13 +85,14 @@ async function main(): Promise<void> {
       offline: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
+      version: { type: "boolean", short: "v", default: false },
       scope: { type: "string" },
       "include-deprecated": { type: "boolean", default: false },
       limit: { type: "string" },
       budget: { type: "string" },
       direction: { type: "string" },
       depth: { type: "string" },
-      version: { type: "string" },
+      "library-version": { type: "string" },
       title: { type: "string" },
       content: { type: "string" },
       description: { type: "string" },
@@ -90,6 +104,10 @@ async function main(): Promise<void> {
     },
   });
 
+  if (values.version) {
+    console.log(packageVersion());
+    return;
+  }
   const command = positionals[0];
   if (values.help || !command) {
     console.log(HELP);
@@ -188,7 +206,7 @@ async function main(): Promise<void> {
       const response = await router.docs({
         library,
         topic,
-        ...(values.version ? { version: values.version } : {}),
+        ...(values["library-version"] ? { version: values["library-version"] } : {}),
         ...(limit !== undefined ? { limit } : {}),
         ...(budgetTokens !== undefined ? { budgetTokens } : {}),
       });

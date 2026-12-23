@@ -149,7 +149,8 @@ export async function setupProject(options: {
       `wrote ${toPosix(configPath)}`,
       `wrote ${toPosix(skillPath)}`,
       `Open this project in ${clientLabel(options.client)} and ask your agent to use context-router.`,
-      `Or prepare an index now: node "${cli}" init && node "${cli}" sync`,
+      "Or prepare an index now: context-router init && context-router sync",
+      `(without the PATH link: node "${cli}" init && node "${cli}" sync)`,
     ],
   };
 }
