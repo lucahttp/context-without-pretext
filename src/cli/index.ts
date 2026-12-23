@@ -8,6 +8,7 @@ import { errorMessage, type IndexedKind, type Profile, type SearchResponse } fro
 const HELP = `context-router - local-first context router MCP
 
 Usage:
+  context-router setup    <vscode|copilot|opencode|claude> [--dir DIR]
   context-router init     [--force] [--manifest FILE]
   context-router sync     [--manifest FILE] [--db FILE] [--offline]
   context-router search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
@@ -15,7 +16,7 @@ Usage:
   context-router trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
   context-router health   [--json]
   context-router remember --title T --content C [--description D] [--tag TAG]...
-  context-router serve
+  context-router mcp      (stdio MCP server; alias: serve)
   context-router eval     [--questions FILE] [--json]
 
 Options:
@@ -23,6 +24,7 @@ Options:
                     If the default manifest is missing, a built-in starter manifest is used until you run init.
   --db FILE         Derived index path (default: ${DEFAULT_DB}; env CONTEXT_DB)
   --profile NAME    private (default; full access) or public (read-only, public sources only)
+  --dir DIR         With setup: target project directory (default: current directory)
   --offline         Disable remote fetching during sync
   --force           With init: overwrite an existing manifest
   --json            Machine-readable output
@@ -84,12 +86,24 @@ async function main(): Promise<void> {
       questions: { type: "string" },
       "min-hit": { type: "string" },
       k: { type: "string" },
+      dir: { type: "string" },
     },
   });
 
   const command = positionals[0];
   if (values.help || !command) {
     console.log(HELP);
+    return;
+  }
+  if (command === "setup") {
+    const { parseSetupClient, setupProject } = await import("./setup.js");
+    const client = parseSetupClient(positionals[1]);
+    const result = await setupProject({ client, ...(values.dir ? { dir: values.dir } : {}) });
+    if (values.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      for (const line of result.messages) console.log(line);
+    }
     return;
   }
   const profile = parseProfile(values.profile);
@@ -282,7 +296,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (command === "serve") {
+  if (command === "serve" || command === "mcp") {
     if (values.manifest) process.env.CONTEXT_MANIFEST = values.manifest;
     if (values.db) process.env.CONTEXT_DB = values.db;
     process.env.CONTEXT_PROFILE = profile;

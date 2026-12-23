@@ -1,12 +1,19 @@
 ---
 okf_version: "0.3"
-title: context-router docs
-description: Design decisions and vocabulary for the context-router project. Read this first when changing retrieval, manifest or profile behavior.
+title: Context Without Pretext docs
+description: Design decisions, reference material, comparisons and vocabulary for the project. Start with the README and come here for depth.
 ---
 
-# context-router docs
+# Context Without Pretext docs
 
-This directory is an Open Knowledge Format (OKF) bundle. Start here.
+This directory is an Open Knowledge Format (OKF) bundle. Start with the [README](../README.md) if you are new here.
+
+# Guide
+
+* [Architecture](architecture.md) - Retrieval pipeline, sync and multi-client access, privacy model, repository layout and limits.
+* [Reference](reference.md) - MCP tools, CLI, environment variables, manifest fields, source kinds, adapters and client config files.
+* [Comparisons and evaluation](comparisons.md) - Prior art, embedding and reranker bake-offs, full-index eval and composition with other tools.
+* [Glossary](glossary.md) - Definitions for manifest, derived index, source kinds, visibility, RRF and chunk keys.
 
 # Decisions
 
@@ -14,5 +21,4 @@ This directory is an Open Knowledge Format (OKF) bundle. Start here.
 
 # Reference
 
-* [Glossary](glossary.md) - Definitions for manifest, derived index, source kinds, visibility, RRF and chunk keys.
 * [OKF lifecycle and trust](okf-lifecycle.md) - How status, stale_after, superseded_by and verified drive search filters and health.

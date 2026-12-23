@@ -16,9 +16,15 @@ function textResult(payload: unknown, isError = false) {
   };
 }
 
+const SERVER_INSTRUCTIONS =
+  "Local-first context router. Call context_health first. Prefer context_search before reading many files and cite hits by path and title. Call context_sync when results say the index is stale or empty. In the private profile, context_remember saves durable decisions as OKF notes; the public profile is read-only and only sees public sources. Use context_docs and context_trace when they are registered.";
+
 /** Build the MCP server around an already-open router. Tool surface is intentionally small. */
 export function createMcpServer(router: ContextRouter): McpServer {
-  const server = new McpServer({ name: "context-router", version: "0.1.0" });
+  const server = new McpServer(
+    { name: "context-router", version: "0.1.0" },
+    { instructions: SERVER_INSTRUCTIONS },
+  );
 
   server.registerTool(
     "context_search",

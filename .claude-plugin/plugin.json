@@ -10,6 +10,7 @@
   "repository": "https://github.com/lucahttp/context-without-pretext",
   "license": "MIT",
   "keywords": ["mcp", "context", "rag", "embeddings", "reranker", "skills"],
+  "skills": ["./.claude/skills"],
   "mcpServers": {
     "context-router": {
       "command": "node",

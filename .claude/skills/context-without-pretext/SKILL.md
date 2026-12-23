@@ -36,7 +36,7 @@ The MCP server is named `context-router`; clients may prefix its tools (`context
 1. Call `context_health`.
    - `manifestSource: "starter"` means the project has no `context.index.yaml` yet; the server uses a built-in starter manifest (markdown at the root, `docs/`, `context/notes/`, plus common `src/`, `packages/*/src/`, `lib/`, `app/` code globs).
    - `manifestSynced: false` means the index is missing or the manifest changed. The server syncs in the background on start (`CONTEXT_AUTO_SYNC`), so call `context_sync` if it is still stale.
-2. In the `private` profile, call `context_init` to write `context.index.yaml`, then call `context_sync`. In the `public` profile there are no write tools: ask the user to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" init` from the Context Without Pretext install (outside Claude Code, replace `${CLAUDE_PLUGIN_ROOT}` with the path of that checkout).
+2. In the `private` profile, call `context_init` to write `context.index.yaml`, then call `context_sync`. In the `public` profile there are no write tools: ask the user to run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" init`.
 3. Tell the user a starter manifest was written and that they can edit `context.index.yaml` to add real sources: `web` URLs (Firecrawl Local, TTL), `public_code` repos pinned to a tag or SHA, or `code_graph` / `library_docs` adapters. The manifest is intent and should be committed; `.context/` is derived and gitignored.
 4. First embedding or rerank call downloads the model declared in the manifest. Expect a delay on the first search.
 
@@ -59,7 +59,7 @@ The MCP server is named `context-router`; clients may prefix its tools (`context
 
 ## CLI equivalents
 
-The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `health`, `remember`, `init`, `serve`, `eval`). From the install directory:
+The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `health`, `remember`, `init`, `mcp`/`serve`, `eval`). In the commands below, `${CLAUDE_PLUGIN_ROOT}` stands for the Context Without Pretext install directory: Claude Code substitutes it automatically; elsewhere run `context-router setup` once or replace it with your checkout path.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health
@@ -67,7 +67,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" init
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" sync
 ```
 
-On a cold checkout the wrapper installs dependencies and builds the project on first run; this can take a minute. If an MCP client times out on the very first start, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health` once from the install directory and reconnect.
+On a cold checkout the wrapper installs dependencies and builds the project on first run; this can take a minute. If an MCP client times out on the very first start, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health` once and reconnect.
 
 ## Troubleshooting
 

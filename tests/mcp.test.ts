@@ -32,6 +32,8 @@ describe("MCP surface", () => {
     const router = await project.open("private", { codeGraph, libraryDocs });
     const client = await connect(router);
 
+    expect(client.getInstructions()).toContain("context_health");
+    expect(client.getInstructions()).toContain("context_search");
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(tools).toEqual([
       "context_docs",

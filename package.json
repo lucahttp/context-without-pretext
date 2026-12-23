@@ -17,7 +17,7 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "context-router": "dist/cli/index.js"
+    "context-router": "scripts/cli.mjs"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

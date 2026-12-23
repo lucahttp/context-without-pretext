@@ -161,15 +161,12 @@ describe("starter manifest", () => {
 });
 
 describe("distribution: skill and client packaging", () => {
-  it("ships one skill with valid frontmatter and byte-identical mirrors for Claude, Copilot and OpenCode", async () => {
-    const canonicalPath = join(repoRoot, "skills", "context-without-pretext", "SKILL.md");
+  it("ships one skill file that Claude plugin, Copilot and OpenCode all discover", async () => {
+    const canonicalPath = join(repoRoot, ".claude/skills/context-without-pretext/SKILL.md");
     const canonical = await readFile(canonicalPath, "utf8");
-    for (const mirror of [
-      ".github/skills/context-without-pretext/SKILL.md",
-      ".claude/skills/context-without-pretext/SKILL.md",
-    ]) {
-      expect(await readFile(join(repoRoot, mirror), "utf8"), mirror).toBe(canonical);
-    }
+    // One source of truth: no duplicate copies under skills/ or .github/skills/.
+    expect(existsSync(join(repoRoot, "skills"))).toBe(false);
+    expect(existsSync(join(repoRoot, ".github/skills"))).toBe(false);
 
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(canonical);
     expect(match, "SKILL.md starts with YAML frontmatter").not.toBeNull();
@@ -202,7 +199,8 @@ describe("distribution: skill and client packaging", () => {
       args: ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.mjs"],
     });
     expect(existsSync(join(repoRoot, "scripts", "mcp-server.mjs"))).toBe(true);
-    expect(existsSync(join(repoRoot, "skills", "context-without-pretext", "SKILL.md"))).toBe(true);
+    expect(plugin.skills).toEqual(["./.claude/skills"]);
+    expect(existsSync(join(repoRoot, ".claude", "skills", "context-without-pretext", "SKILL.md"))).toBe(true);
 
     expect(marketplace.name).toBe("context-without-pretext");
     expect(marketplace.owner).toEqual({ name: "lucahttp" });
@@ -236,7 +234,30 @@ describe("distribution: skill and client packaging", () => {
     expect(opencode.$schema).toBe("https://opencode.ai/config.json");
     expect(opencode.mcp.servers["context-router"].type).toBe("local");
     expect(opencode.mcp.servers["context-router"].command).toEqual(["node", "scripts/mcp-server.mjs"]);
-    expect(opencode.skills).toContain("./skills");
+    expect(opencode.skills).toBeUndefined();
+  });
+
+  it("keeps the README short and links the deep-dive docs", async () => {
+    const readme = await readFile(join(repoRoot, "README.md"), "utf8");
+    expect(readme).toContain("# Context Without Pretext");
+    expect(readme.split(/\r?\n/).length).toBeLessThanOrEqual(180);
+    for (const doc of [
+      "docs/architecture.md",
+      "docs/reference.md",
+      "docs/comparisons.md",
+      "docs/okf-lifecycle.md",
+      "AGENTS.md",
+      "LICENSE",
+    ]) {
+      expect(readme, `README links ${doc}`).toContain(`(${doc})`);
+      expect(existsSync(join(repoRoot, doc)), doc).toBe(true);
+    }
+    expect(readme).toContain("/plugin install context-without-pretext --marketplace lucahttp/context-without-pretext");
+    expect(readme).toContain("setup vscode");
+    expect(readme).toContain("copilot mcp add context-router");
+    for (const heading of ["## Quick start", "## Install", "## Tools", "## How it works", "## Comparisons and evaluation"]) {
+      expect(readme).toContain(heading);
+    }
   });
 
   it("ships the wrapper scripts, MIT license and package metadata", async () => {
@@ -244,7 +265,7 @@ describe("distribution: skill and client packaging", () => {
     expect(pkg.name).toBe("context-without-pretext");
     expect(pkg.license).toBe("MIT");
     expect(pkg.repository.url).toBe("git+https://github.com/lucahttp/context-without-pretext.git");
-    expect(pkg.bin["context-router"]).toBe("dist/cli/index.js");
+    expect(pkg.bin["context-router"]).toBe("scripts/cli.mjs");
 
     for (const script of ["scripts/ensure-build.mjs", "scripts/mcp-server.mjs", "scripts/cli.mjs"]) {
       expect(existsSync(join(repoRoot, script)), script).toBe(true);

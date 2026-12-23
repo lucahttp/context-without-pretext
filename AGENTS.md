@@ -7,7 +7,7 @@ Principles: question every requirement, remove what can be removed, simplify, ke
 1. The manifest is intent; `.context/router.db` is derived. Never commit DB files, caches or model weights.
 2. `src/core/` must not import adapters, MCP, Turso or transformers. Depend on ports in `src/core/ports.ts`; wire concrete adapters in `src/compose.ts`.
 3. No new dependency without deleting one or proving it is needed. Current runtime deps: Turso Database, MCP SDK, transformers.js, zod, yaml, tinyglobby, web-tree-sitter + @repomix/tree-sitter-wasms, picomatch.
-4. Every change to the manifest schema updates `src/core/manifest.ts`, tests and README together.
+4. Every change to the manifest schema updates `src/core/manifest.ts`, tests and `docs/reference.md` together (README only if user-facing).
 5. Privacy is enforced three times: SQL visibility filter, core `profile` check, MCP tool surface. Keep the canary tests in `tests/privacy.test.ts` green.
 6. Never send private notes, repo paths, source code or user data to Contributor or free models. Research briefs are public-only.
 7. Before finishing: `npm test`, `npm run typecheck`, `npm run build`.
@@ -18,3 +18,4 @@ Principles: question every requirement, remove what can be removed, simplify, ke
 12. The derived index is disposable: any recipe change (embedding, dims, chunker signature, schema version) must invalidate it and rebuild. Never patch derived tables in place across schema versions.
 13. New source kinds and retrieval stages need fake ports + integration tests before real adapters: privacy checks cover SQL, core, MCP surface, reranker input and adapters. Paths are always confined to the repo root via `realpath`.
 14. `eval/questions.yaml` is the full 32-question set (docs + code); `eval/bakeoff.questions.yaml` is the memory-only 24-question set used by the bake-off. Keep both in sync when adding questions.
+15. The skill lives once at `.claude/skills/context-without-pretext/SKILL.md`. Claude plugin (`skills` field), Copilot and OpenCode all read it; do not add mirror copies. `docs/architecture.md`, `docs/reference.md` and `docs/comparisons.md` are OKF concepts: keep frontmatter and `docs/index.md` updated.
