@@ -105,6 +105,19 @@ describe("setupProject (one-command client wiring)", () => {
     await expect(setupProject({ client: "opencode", dir: other, repoRoot })).rejects.toThrow(/opencode\.jsonc/);
   });
 
+  it("never rewrites the source checkout itself", async () => {
+    const dir = await tempDir();
+    for (const client of ["vscode", "copilot", "opencode"] as const) {
+      const result = await setupProject({ client, dir, repoRoot: dir });
+      expect(result.files).toEqual([]);
+      expect(result.messages.join("\n")).toMatch(/source checkout/);
+    }
+    expect(existsSync(join(dir, ".vscode"))).toBe(false);
+    expect(existsSync(join(dir, ".github"))).toBe(false);
+    expect(existsSync(join(dir, "opencode.json"))).toBe(false);
+    expect(existsSync(join(dir, ".claude"))).toBe(false);
+  });
+
   it("claude: prints plugin install commands and writes nothing; bad clients and bad JSON fail clearly", async () => {
     const dir = await tempDir();
     const result = await setupProject({ client: "claude", dir, repoRoot });

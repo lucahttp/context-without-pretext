@@ -60,7 +60,7 @@ context-without-pretext eval [--questions FILE] [--json] [--min-hit RATE] [--k N
 
 Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
 
-`setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the skill into `.claude/skills/context-without-pretext/SKILL.md` with `${CLAUDE_PLUGIN_ROOT}` replaced by this checkout's path. `setup claude` only prints the plugin install commands.
+`setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the skill into `.claude/skills/context-without-pretext/SKILL.md` with `${CLAUDE_PLUGIN_ROOT}` replaced by this checkout's path. `setup claude` only prints the plugin install commands. Run inside the Context Without Pretext source checkout itself, `setup` changes nothing (the repo already commits its own configs and skill).
 
 ## Manifest
 

@@ -92,6 +92,19 @@ export async function setupProject(options: {
   const repoRoot = resolve(options.repoRoot ?? defaultRepoRoot());
   const server = toPosix(join(repoRoot, "scripts", "mcp-server.mjs"));
 
+  const isSourceCheckout =
+    process.platform === "win32" ? dir.toLowerCase() === repoRoot.toLowerCase() : dir === repoRoot;
+  if (isSourceCheckout) {
+    return {
+      client: options.client,
+      files: [],
+      messages: [
+        "This is the Context Without Pretext source checkout; its client configs and skill are already committed.",
+        "Run setup from the project you want to wire to this checkout instead.",
+      ],
+    };
+  }
+
   if (options.client === "claude") {
     return {
       client: "claude",

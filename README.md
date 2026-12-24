@@ -143,7 +143,7 @@ Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client a
 ## Development
 
 ```bash
-npm test               # 76 tests, 15 files
+npm test               # 77 tests, 15 files
 npm run typecheck
 npm run build
 npm run eval           # hit@k and MRR over 32 EN + ES questions

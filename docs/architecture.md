@@ -61,7 +61,7 @@ src/mcp/               MCP server (4 core tools private + context_init while sta
 src/cli/               init, sync, search, docs, trace, health, remember, mcp/serve, eval
 src/compose.ts         composition root (wires store, embedder, fetchers, chunker, reranker and adapters)
 src/eval/              retrieval eval runner + embedding bake-off runner
-tests/                 unit + integration tests (15 files, 76 tests: store concurrency, starter fallback,
+tests/                 unit + integration tests (15 files, 77 tests: store concurrency, starter fallback,
                        packaging/skill discovery, setup CLI, adapters with CLI fixtures, privacy canaries,
                        MCP transport, OKF conformance/lifecycle, tree-sitter chunking, rerank, public_code,
                        bootstrap, paths)
