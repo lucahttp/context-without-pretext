@@ -771,7 +771,7 @@ export class ContextRouter {
       title: input.title,
       ...(description ? { description } : {}),
       ...(input.tags?.length ? { tags: input.tags } : {}),
-      generated: { by: "agent:context-router", at: now.toISOString() },
+      generated: { by: "agent:context-without-pretext", at: now.toISOString() },
     };
     const markdown = `---\n${yamlStringify(frontmatter).trimEnd()}\n---\n\n${input.content.trim()}\n`;
     await writeFile(join(this.rootDir, relPath), markdown, "utf8");

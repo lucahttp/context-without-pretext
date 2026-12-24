@@ -214,7 +214,7 @@ describe("ContextRouter search and memory", () => {
     expect(data.title).toBe("Decisión de caché");
     expect(typeof data.description).toBe("string");
     expect(data.tags).toEqual(["decision"]);
-    expect((data.generated as { by: string }).by).toBe("agent:context-router");
+    expect((data.generated as { by: string }).by).toBe("agent:context-without-pretext");
     expect((data.generated as { at: string }).at).toMatch(/^2026-12-22T/);
     expect(written).toContain("wombat para invalidar");
     const found = await router.search({ query: "wombat" });

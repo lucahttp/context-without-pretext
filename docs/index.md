@@ -17,7 +17,7 @@ This directory is an Open Knowledge Format (OKF) bundle. Start with the [README]
 
 # Decisions
 
-* [ADR 0001: Local-first context router](adr/0001-local-first-context-router.md) - Why the router owns only glue, keeps a committed manifest and a derived index.
+* [ADR 0001: Local-first context router](adr/0001-local-first-context-without-pretext.md) - Why the router owns only glue, keeps a committed manifest and a derived index.
 
 # Reference
 

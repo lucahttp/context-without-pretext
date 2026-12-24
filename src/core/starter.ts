@@ -5,9 +5,9 @@ import { parse } from "yaml";
 import { manifestHash, parseManifest } from "./manifest.js";
 import type { Manifest } from "./types.js";
 
-/** Starter manifest written by `context-router init` and used in memory when no manifest file exists yet. */
-export const STARTER_MANIFEST_YAML = `# context.index.yaml - starter manifest written by \`context-router init\`.
-# Commit this file. The index it describes (.context/router.db) is derived and gitignored.
+/** Starter manifest written by `context-without-pretext init` and used in memory when no manifest file exists yet. */
+export const STARTER_MANIFEST_YAML = `# context.index.yaml - starter manifest written by \`context-without-pretext init\`.
+# Commit this file. The index it describes (.context/index.db) is derived and gitignored.
 version: 1
 project: my-project
 

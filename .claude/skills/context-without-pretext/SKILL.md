@@ -6,7 +6,7 @@ license: MIT
 
 # Context Without Pretext
 
-Context Without Pretext is a local-first context router. It keeps a committed manifest (`context.index.yaml`) and a disposable local index (`.context/router.db`) with hybrid BM25 + vector search, optional cross-encoder rerank, citations and per-source visibility.
+Context Without Pretext is a local-first context router. It keeps a committed manifest (`context.index.yaml`) and a disposable local index (`.context/index.db`) with hybrid BM25 + vector search, optional cross-encoder rerank, citations and per-source visibility.
 
 The MCP server is named `context-without-pretext`; clients may prefix its tools (`context_*`, or `mcp__plugin_context-without-pretext_context-without-pretext__context_*` in Claude Code). Use the `context-without-pretext` server's tools.
 
@@ -59,7 +59,7 @@ The MCP server is named `context-without-pretext`; clients may prefix its tools 
 
 ## CLI equivalents
 
-The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `health`, `remember`, `init`, `mcp`/`serve`, `eval`). In the commands below, `${CLAUDE_PLUGIN_ROOT}` stands for the Context Without Pretext install directory: Claude Code substitutes it automatically; elsewhere run `context-router setup` once or replace it with your checkout path.
+The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `health`, `remember`, `init`, `mcp`/`serve`, `eval`). In the commands below, `${CLAUDE_PLUGIN_ROOT}` stands for the Context Without Pretext install directory: Claude Code substitutes it automatically; elsewhere run `context-without-pretext setup` once or replace it with your checkout path.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health

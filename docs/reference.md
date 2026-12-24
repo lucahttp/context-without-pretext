@@ -3,7 +3,7 @@ type: Reference
 title: Reference
 description: "MCP tools, CLI, environment variables, manifest fields, source kinds, adapters and client config files."
 tags: [reference, cli, mcp, manifest]
-generated: { by: "agent:context-router", at: "2026-12-23T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-23T00:00:00Z" }
 ---
 
 # Reference
@@ -32,7 +32,7 @@ The core surface is always the same: **private = 4 tools** (search, health, sync
 | --- | --- | --- |
 | `CONTEXT_PROFILE` | `private` | `private` (full access) or `public` (read-only, public sources only). |
 | `CONTEXT_MANIFEST` | `context.index.yaml` | Manifest path. If set explicitly, it must exist. |
-| `CONTEXT_DB` | `.context/router.db` | Derived index path. |
+| `CONTEXT_DB` | `.context/index.db` | Derived index path. |
 | `CONTEXT_AUTO_SYNC` | on | `off`/`0` disables the background bootstrap on MCP start. |
 | `FIRECRAWL_LOCAL_BIN` | `firecrawl-local` | Binary for `web` sources. |
 | `CBM_BIN` | auto | Binary for the `codebase-memory-mcp` adapter. |
@@ -43,19 +43,19 @@ The core surface is always the same: **private = 4 tools** (search, health, sync
 
 ## CLI
 
-From the checkout, `npm link` puts `context-router` on your PATH (npm's global bin directory). Without linking, use `node scripts/cli.mjs <command>` or `npm run dev -- <command>` (tsx, no build).
+From the checkout, `npm link` puts `context-without-pretext` on your PATH (npm's global bin directory). Without linking, use `node scripts/cli.mjs <command>` or `npm run dev -- <command>` (tsx, no build).
 
 ```bash
-context-router setup <vscode|copilot|opencode|claude> [--dir DIR]   # write client config + skill
-context-router init [--force]          # write starter ./context.index.yaml
-context-router health [--json]
-context-router sync [--offline]
-context-router search "<query>" [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
-context-router docs <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
-context-router trace <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
-context-router remember --title T --content C [--description D] [--tag TAG]...
-context-router mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
-context-router eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
+context-without-pretext setup <vscode|copilot|opencode|claude> [--dir DIR]   # write client config + skill
+context-without-pretext init [--force]          # write starter ./context.index.yaml
+context-without-pretext health [--json]
+context-without-pretext sync [--offline]
+context-without-pretext search "<query>" [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
+context-without-pretext docs <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
+context-without-pretext trace <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
+context-without-pretext remember --title T --content C [--description D] [--tag TAG]...
+context-without-pretext mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
+context-without-pretext eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
 ```
 
 Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
@@ -95,7 +95,7 @@ Adapter prerequisites (once per machine):
 
 ```bash
 # Code graph: index this repo with CBM using the project name declared in the manifest
-codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-router-demo
+codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-without-pretext-demo
 
 # Library docs: install the packages listed in the manifest
 context install npm/zod

@@ -6,19 +6,19 @@ import { DEFAULT_DB, DEFAULT_MANIFEST, openContextRouter } from "../compose.js";
 import { writeStarterManifest } from "../core/starter.js";
 import { errorMessage, type IndexedKind, type Profile, type SearchResponse } from "../core/types.js";
 
-const HELP = `context-router - local-first context router MCP
+const HELP = `context-without-pretext - local-first context router MCP
 
 Usage:
-  context-router setup    <vscode|copilot|opencode|claude> [--dir DIR]
-  context-router init     [--force] [--manifest FILE]
-  context-router sync     [--manifest FILE] [--db FILE] [--offline]
-  context-router search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
-  context-router docs     <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
-  context-router trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
-  context-router health   [--json]
-  context-router remember --title T --content C [--description D] [--tag TAG]...
-  context-router mcp      (stdio MCP server; alias: serve)
-  context-router eval     [--questions FILE] [--json]
+  context-without-pretext setup    <vscode|copilot|opencode|claude> [--dir DIR]
+  context-without-pretext init     [--force] [--manifest FILE]
+  context-without-pretext sync     [--manifest FILE] [--db FILE] [--offline]
+  context-without-pretext search   <query...> [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
+  context-without-pretext docs     <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
+  context-without-pretext trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
+  context-without-pretext health   [--json]
+  context-without-pretext remember --title T --content C [--description D] [--tag TAG]...
+  context-without-pretext mcp      (stdio MCP server; alias: serve)
+  context-without-pretext eval     [--questions FILE] [--json]
 
 Options:
   --manifest FILE   Manifest path (default: ${DEFAULT_MANIFEST}; env CONTEXT_MANIFEST)
@@ -136,7 +136,7 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(result, null, 2));
     } else if (result.written) {
       console.log(`wrote starter manifest to ${result.path}`);
-      console.log("Edit sources and embedding to fit this repo, then run `context-router sync` (or call context_sync).");
+      console.log("Edit sources and embedding to fit this repo, then run `context-without-pretext sync` (or call context_sync).");
     } else {
       console.log(`manifest already exists at ${result.path} (use --force to overwrite)`);
     }
@@ -146,7 +146,7 @@ async function main(): Promise<void> {
   if (command === "sync") {
     const router = await openContextRouter({ ...manifestOption, dbPath, profile, webFetcher: values.offline ? null : undefined });
     if (router.manifestSource === "starter") {
-      console.error("using the built-in starter manifest; run `context-router init` to write context.index.yaml");
+      console.error("using the built-in starter manifest; run `context-without-pretext init` to write context.index.yaml");
     }
     try {
       const report = await router.sync();
@@ -276,7 +276,7 @@ async function main(): Promise<void> {
         if (report.manifestSource === "starter") {
           console.log(
             `no manifest file at ${router.manifestPath}; using the built-in starter manifest. ` +
-              "Run `context-router init` to write it, then edit sources/embedding and run `context-router sync`.",
+              "Run `context-without-pretext init` to write it, then edit sources/embedding and run `context-without-pretext sync`.",
           );
         }
         console.log(

@@ -4,19 +4,19 @@
 questions:
   - id: adr-profile
     query: "public profile write tools visibility"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: adr-derived-index
     query: "derived index delete rebuild manifest"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: adr-adapters
     query: "adapters code graph library documentation Firecrawl"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: adr-embedding-change
     query: "changing embedding model invalidates index rebuild"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: glossary-rrf
     query: "Reciprocal Rank Fusion weights lexical vector"
@@ -37,22 +37,22 @@ questions:
   - id: es-01
     lang: es
     query: "¿El perfil público puede ver fuentes privadas o tiene herramientas de escritura?"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: es-02
     lang: es
     query: "Quiero un modo que solo consulte lo que es público y que no me deje modificar nada"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: es-03
     lang: es
     query: "¿Se puede borrar el índice derivado y reconstruirlo desde el manifiesto versionado?"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: es-04
     lang: es
     query: "Si pierdo la base de datos, ¿cómo la regenero a partir de la configuración que está en el repo?"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: es-05
     lang: es
@@ -87,12 +87,12 @@ questions:
   - id: es-11
     lang: es
     query: "¿Las fuentes adapter delegan el grafo de código y la documentación de librerías a herramientas externas?"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
 
   - id: es-12
     lang: es
     query: "Para entender el código y las APIs de terceros, ¿el sistema se apoya en otro servidor en lugar de indexarlo todo él?"
-    gold_paths: ["docs/adr/0001-local-first-context-router.md"]
+    gold_paths: ["docs/adr/0001-local-first-context-without-pretext.md"]
   - id: c-01
     query: "Where is rrfFuse implemented and how does it rank the fused results?"
     scope: code

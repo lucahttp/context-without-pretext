@@ -12,7 +12,7 @@ const mcpServer = posix(resolve(repoRoot, "scripts", "mcp-server.mjs"));
 const tempDirs: string[] = [];
 
 async function tempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "context-router-setup-"));
+  const dir = await mkdtemp(join(tmpdir(), "context-without-pretext-setup-"));
   tempDirs.push(dir);
   return dir;
 }

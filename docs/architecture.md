@@ -3,7 +3,7 @@ type: Reference
 title: Architecture
 description: "Retrieval pipeline, sync and multi-client access, privacy model, repository layout and limits."
 tags: [reference, architecture, privacy, sync]
-generated: { by: "agent:context-router", at: "2026-12-23T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-23T00:00:00Z" }
 ---
 
 # Architecture
@@ -52,7 +52,7 @@ Turso holds an exclusive OS lock for the lifetime of a read-write connection, so
 .github/workflows/     CI: typecheck, tests, build
 .vscode/mcp.json       VS Code agent mode config (servers, stdio, ${workspaceFolder})
 opencode.json          OpenCode V2 config (mcp.servers)
-scripts/               ensure-build.mjs, mcp-server.mjs, cli.mjs (first-run build + wrappers; bin `context-router`)
+scripts/               ensure-build.mjs, mcp-server.mjs, cli.mjs (first-run build + wrappers; bin `context-without-pretext`)
 src/core/              pure domain: manifest, starter, chunking, code helpers, okf, ranking, router, lock, ports
 src/adapters/          TursoStore, Transformers/Hash embedder, Firecrawl Local fetcher, GitHub raw fetcher,
                        tree-sitter code chunker, transformers reranker, CBM + neuledge CLI adapters, runCli

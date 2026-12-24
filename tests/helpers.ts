@@ -259,7 +259,7 @@ export async function createTestProject(options: {
   pages?: Record<string, string>;
   manifest?: Record<string, unknown>;
 } = {}): Promise<TestProject> {
-  const dir = await mkdtemp(join(tmpdir(), "context-router-test-"));
+  const dir = await mkdtemp(join(tmpdir(), "context-without-pretext-test-"));
   const files = options.files ?? DEFAULT_FILES;
   for (const [relPath, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, relPath)), { recursive: true });
@@ -268,7 +268,7 @@ export async function createTestProject(options: {
   const manifestPath = join(dir, "context.index.yaml");
   const fetcher = new FakeWebFetcher(options.pages ?? DEFAULT_PAGES);
   const clock = createClock();
-  const dbPath = join(dir, ".context", "router.db");
+  const dbPath = join(dir, ".context", "index.db");
 
   const project: TestProject = {
     dir,

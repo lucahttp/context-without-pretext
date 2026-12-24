@@ -1,9 +1,9 @@
 ---
 type: Reference
 title: OKF lifecycle and trust
-description: "How context-router applies OKF v0.3 status, staleness, supersession and trust tiers."
+description: "How context-without-pretext applies OKF v0.3 status, staleness, supersession and trust tiers."
 tags: [reference, okf]
-generated: { by: "agent:context-router", at: "2026-12-22T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-22T00:00:00Z" }
 ---
 
 # OKF lifecycle and trust

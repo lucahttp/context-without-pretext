@@ -4,7 +4,7 @@ Principles: question every requirement, remove what can be removed, simplify, ke
 
 ## Rules
 
-1. The manifest is intent; `.context/router.db` is derived. Never commit DB files, caches or model weights.
+1. The manifest is intent; `.context/index.db` is derived. Never commit DB files, caches or model weights.
 2. `src/core/` must not import adapters, MCP, Turso or transformers. Depend on ports in `src/core/ports.ts`; wire concrete adapters in `src/compose.ts`.
 3. No new dependency without deleting one or proving it is needed. Current runtime deps: Turso Database, MCP SDK, transformers.js, zod, yaml, tinyglobby, web-tree-sitter + @repomix/tree-sitter-wasms, picomatch.
 4. Every change to the manifest schema updates `src/core/manifest.ts`, tests and `docs/reference.md` together (README only if user-facing).

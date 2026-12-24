@@ -3,7 +3,7 @@ type: Reference
 title: Glossary
 description: "Shared vocabulary for the context router: manifest, derived index, source kinds, visibility profiles, RRF and chunks."
 tags: [reference, vocabulary]
-generated: { by: "agent:context-router", at: "2026-12-22T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-22T00:00:00Z" }
 ---
 
 # Glossary
@@ -14,7 +14,7 @@ The committed file `context.index.yaml`. It declares sources, visibility, chunki
 
 ## Derived index
 
-The local Turso database in `.context/router.db`. It stores chunks, FTS rows and embeddings. It can be deleted at any time and rebuilt with `context-router sync`.
+The local Turso database in `.context/index.db`. It stores chunks, FTS rows and embeddings. It can be deleted at any time and rebuilt with `context-without-pretext sync`.
 
 ## Source kinds
 

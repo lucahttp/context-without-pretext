@@ -3,7 +3,7 @@ type: Reference
 title: Comparisons and evaluation
 description: "Prior-art comparison, embedding and reranker bake-offs, full-index eval and composition with other tools."
 tags: [reference, evaluation, comparisons]
-generated: { by: "agent:context-router", at: "2026-12-23T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-23T00:00:00Z" }
 ---
 
 # Comparisons and evaluation
@@ -94,7 +94,7 @@ What is **not** measured here: pass@k on generated answers, nDCG@10, p95 latency
 
 | Need | Who provides it | How this router uses it |
 | :--- | :--- | :--- |
-| One-file index (BM25 + vectors) | Turso Database (`@tursodatabase/database`) | Derived `.context/router.db`; rebuilt from the manifest; never committed. |
+| One-file index (BM25 + vectors) | Turso Database (`@tursodatabase/database`) | Derived `.context/index.db`; rebuilt from the manifest; never committed. |
 | Local embeddings and rerank | transformers.js (`@huggingface/transformers`) + ONNX models | Lazy-loaded, cached on disk; no API calls, no data sent to model providers. |
 | Symbol chunks | web-tree-sitter + `@repomix/tree-sitter-wasms` | Top-level symbols for 20 languages, plain fallback. |
 | Code graph and traces | `codebase-memory-mcp` | Query-time adapter (`context_trace`); graph stays owned by CBM. |

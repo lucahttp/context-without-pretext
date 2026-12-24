@@ -121,7 +121,7 @@ export async function runBakeoff(
       await writeFile(manifestPath, stringify(manifest), "utf8");
       const router = await openContextRouter({
         manifestPath,
-        dbPath: join(dir, "router.db"),
+        dbPath: join(dir, "index.db"),
         profile: "private",
         webFetcher: null,
         rootDir,

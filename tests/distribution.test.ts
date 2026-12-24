@@ -18,7 +18,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tempDirs: string[] = [];
 
 async function tempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "context-router-dist-"));
+  const dir = await mkdtemp(join(tmpdir(), "context-without-pretext-dist-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -52,7 +52,7 @@ async function openStarter(cwd: string, profile: "private" | "public" = "private
   process.chdir(cwd);
   try {
     return await openContextRouter({
-      dbPath: join(cwd, ".context", "router.db"),
+      dbPath: join(cwd, ".context", "index.db"),
       profile,
       embedder: new HashEmbedder("hash-test", 384),
       webFetcher: null,
@@ -149,7 +149,7 @@ describe("starter manifest", () => {
       await expect(
         openContextRouter({
           manifestPath: "does-not-exist.yaml",
-          dbPath: join(dir, ".context", "router.db"),
+          dbPath: join(dir, ".context", "index.db"),
           embedder: new HashEmbedder("hash-test", 384),
           webFetcher: null,
         }),
@@ -178,6 +178,7 @@ describe("distribution: skill and client packaging", () => {
     expect(frontmatter.description.length).toBeGreaterThan(40);
     expect(frontmatter.description.length).toBeLessThanOrEqual(1024);
     expect(frontmatter.license).toBe("MIT");
+    expect(canonical).not.toContain("context-router");
     // The skill documents every MCP tool that exists, including the starter-only init tool.
     for (const tool of ["context_search", "context_health", "context_sync", "context_init", "context_remember", "context_docs", "context_trace"]) {
       expect(canonical).toContain(tool);
@@ -264,11 +265,13 @@ describe("distribution: skill and client packaging", () => {
     }
     expect(readme).toContain("/plugin install context-without-pretext --marketplace lucahttp/context-without-pretext");
     expect(readme).toContain("npm link");
-    expect(readme).toContain("context-router setup vscode");
-    expect(readme).toContain("context-router setup copilot");
-    expect(readme).toContain("context-router setup opencode");
+    expect(readme).toContain("context-without-pretext setup vscode");
+    expect(readme).toContain("context-without-pretext setup copilot");
+    expect(readme).toContain("context-without-pretext setup opencode");
     expect(readme).toContain("node scripts/cli.mjs");
     expect(readme).toContain("copilot mcp add context-without-pretext");
+    expect(readme).not.toContain("context-router");
+    expect(readme).not.toContain("router.db");
     for (const heading of ["## Quick start", "## Install", "## Tools", "## How it works", "## Comparisons and evaluation"]) {
       expect(readme).toContain(heading);
     }
@@ -279,7 +282,7 @@ describe("distribution: skill and client packaging", () => {
     expect(pkg.name).toBe("context-without-pretext");
     expect(pkg.license).toBe("MIT");
     expect(pkg.repository.url).toBe("git+https://github.com/lucahttp/context-without-pretext.git");
-    expect(pkg.bin["context-router"]).toBe("scripts/cli.mjs");
+    expect(pkg.bin).toEqual({ "context-without-pretext": "scripts/cli.mjs" });
 
     for (const script of ["scripts/ensure-build.mjs", "scripts/mcp-server.mjs", "scripts/cli.mjs"]) {
       expect(existsSync(join(repoRoot, script)), script).toBe(true);

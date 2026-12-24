@@ -1,4 +1,4 @@
-# context.index.yaml is committed intent. The index it describes (.context/router.db) is derived and gitignored.
+# context.index.yaml is committed intent. The index it describes (.context/index.db) is derived and gitignored.
 version: 1
 project: context-without-pretext
 
@@ -59,7 +59,7 @@ sources:
   #   kind: code_graph
   #   visibility: private
   #   adapter: codebase-memory-mcp
-  #   project: context-router-demo # codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-router-demo
+  #   project: context-without-pretext-demo # codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-without-pretext-demo
   #
   # - id: library-docs
   #   kind: library_docs

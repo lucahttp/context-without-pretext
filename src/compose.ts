@@ -23,7 +23,7 @@ import { ContextRouter } from "./core/router.js";
 import type { AdapterSource, Manifest, Profile } from "./core/types.js";
 
 export const DEFAULT_MANIFEST = "context.index.yaml";
-export const DEFAULT_DB = ".context/router.db";
+export const DEFAULT_DB = ".context/index.db";
 
 export interface OpenRouterOptions {
   manifestPath?: string;

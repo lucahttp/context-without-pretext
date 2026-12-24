@@ -4,7 +4,7 @@ title: ADR 0001 - Local-first context router
 description: The context router owns only glue; a committed manifest declares sources and recipe, and the index is derived and disposable.
 status: stable
 tags: [architecture, retrieval, privacy]
-generated: { by: "agent:context-router", at: "2026-12-22T00:00:00Z" }
+generated: { by: "agent:context-without-pretext", at: "2026-12-22T00:00:00Z" }
 ---
 
 # ADR 0001: Local-first context router

@@ -13,7 +13,7 @@ A local-first **MCP server + skill** for Claude Code, GitHub Copilot and OpenCod
 ## Why
 
 - **Simple to run.** One stdio MCP server, one CLI, one skill. Clone once; the wrappers install and build on first use.
-- **Simple to trust.** A committed `context.index.yaml` declares every source; `.context/router.db` is derived and gitignored. `private` sees everything and can save notes; `public` sees only public sources and has no write tools.
+- **Simple to trust.** A committed `context.index.yaml` declares every source; `.context/index.db` is derived and gitignored. `private` sees everything and can save notes; `public` sees only public sources and has no write tools.
 - **Cited, not dumped.** Hybrid BM25 + vector search per kind, reciprocal rank fusion, optional cross-encoder rerank, token budget, OKF status/trust/staleness flags.
 - **Compose, don't duplicate.** Code graph from `codebase-memory-mcp`, library docs from `neuledge/context`, web snapshots from Firecrawl Local, code symbols from tree-sitter, notes in OKF v0.3.
 - **Zero setup in a new project.** No manifest yet? The server uses a built-in starter; the skill (or `context_init`) writes `context.index.yaml`, syncs and answers.
@@ -25,18 +25,18 @@ Requires **Node.js >= 22**. The first run installs dependencies and builds autom
 ```bash
 git clone https://github.com/lucahttp/context-without-pretext
 cd context-without-pretext
-npm link                      # adds `context-router` to your PATH (npm's global bin)
-context-router health         # first run: install + build, then starter health
+npm link                      # adds `context-without-pretext` to your PATH (npm's global bin)
+context-without-pretext health         # first run: install + build, then starter health
 ```
 
-`npm link` is a one-time step per checkout. Without it, replace `context-router` with `node scripts/cli.mjs` in every command; to remove the command later, run `npm unlink -g context-without-pretext`. `context-router --version` prints the version.
+`npm link` is a one-time step per checkout. Without it, replace `context-without-pretext` with `node scripts/cli.mjs` in every command; to remove the command later, run `npm unlink -g context-without-pretext`. `context-without-pretext --version` prints the version.
 
 Wire it into any project with one command — writes the client config and installs the skill:
 
 ```bash
-context-router setup vscode    # VS Code + GitHub Copilot
-context-router setup copilot   # GitHub Copilot CLI
-context-router setup opencode  # OpenCode V2
+context-without-pretext setup vscode    # VS Code + GitHub Copilot
+context-without-pretext setup copilot   # GitHub Copilot CLI
+context-without-pretext setup opencode  # OpenCode V2
 ```
 
 Then ask your agent: *"¿Qué decidimos sobre X?"*, *"Where is `rrfFuse` defined and who calls it?"*, *"Remember that we chose Y."*
@@ -51,17 +51,17 @@ The repo is a Claude Code plugin and its own marketplace; the skill and MCP serv
 /plugin install context-without-pretext --marketplace lucahttp/context-without-pretext
 ```
 
-Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout (`context-router setup claude` prints these commands too). The MCP server appears as `plugin:context-without-pretext:context-without-pretext`.
+Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout (`context-without-pretext setup claude` prints these commands too). The MCP server appears as `plugin:context-without-pretext:context-without-pretext`.
 
 ### GitHub Copilot
 
-- **VS Code agent mode**: `context-router setup vscode` writes `.vscode/mcp.json` and `.claude/skills/context-without-pretext/SKILL.md`.
-- **Copilot CLI**: `context-router setup copilot` writes `.github/mcp.json` and the same skill. Or register it once for every project: `copilot mcp add context-without-pretext -- node "<checkout>/scripts/mcp-server.mjs"`.
+- **VS Code agent mode**: `context-without-pretext setup vscode` writes `.vscode/mcp.json` and `.claude/skills/context-without-pretext/SKILL.md`.
+- **Copilot CLI**: `context-without-pretext setup copilot` writes `.github/mcp.json` and the same skill. Or register it once for every project: `copilot mcp add context-without-pretext -- node "<checkout>/scripts/mcp-server.mjs"`.
 - Copilot CLI does not read `.vscode/mcp.json`. Copilot discovers project skills in `.claude/skills`, `.github/skills` and `.agents/skills`; `copilot skill list` shows the installed ones.
 
 ### OpenCode V2
 
-`context-router setup opencode` merges the MCP server into `opencode.json` (`mcp.servers.context-without-pretext`, `type: "local"`, command array, startup timeout for the first build) and installs the skill in `.claude/skills/`, which OpenCode auto-discovers. Config reloads live; no restart needed.
+`context-without-pretext setup opencode` merges the MCP server into `opencode.json` (`mcp.servers.context-without-pretext`, `type: "local"`, command array, startup timeout for the first build) and installs the skill in `.claude/skills/`, which OpenCode auto-discovers. Config reloads live; no restart needed.
 
 ### Any MCP client or the CLI
 
@@ -80,12 +80,12 @@ Or add the marketplace and install by name: `/plugin marketplace add lucahttp/co
 Use `"public"` for read-only, public-only sessions. The CLI exposes the same operations (after `npm link`, or prefix each with `node scripts/cli.mjs`):
 
 ```bash
-context-router init                 # write starter context.index.yaml
-context-router sync                 # build / refresh .context/router.db
-context-router search "reciprocal rank fusion"
-context-router search "rrfFuse" --scope code
-context-router remember --title "Cache TTL" --content "Web sources expire after 14 days."
-context-router mcp                                       # stdio MCP server
+context-without-pretext init                 # write starter context.index.yaml
+context-without-pretext sync                 # build / refresh .context/index.db
+context-without-pretext search "reciprocal rank fusion"
+context-without-pretext search "rrfFuse" --scope code
+context-without-pretext remember --title "Cache TTL" --content "Web sources expire after 14 days."
+context-without-pretext mcp                                       # stdio MCP server
 ```
 
 This repository dogfoods itself: `.claude-plugin/`, `.vscode/mcp.json`, `.github/mcp.json`, `opencode.json` and the single skill at `.claude/skills/context-without-pretext/SKILL.md`.
@@ -112,7 +112,7 @@ Default manifest (memory, code, cached web): **4 tools in private** (search, hea
 ```mermaid
 flowchart LR
   M[context.index.yaml<br/>committed manifest] --> R[Context Router MCP]
-  R -->|sync| I[(.context/router.db<br/>BM25 + vectors)]
+  R -->|sync| I[(.context/index.db<br/>BM25 + vectors)]
   R -. query time .-> C[codebase-memory-mcp]
   R -. query time .-> D[neuledge/context]
   W[Firecrawl Local<br/>GitHub raw] -->|sync| I
