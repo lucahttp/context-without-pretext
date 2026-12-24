@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "context-router": {
+    "context-without-pretext": {
       "type": "local",
       "command": "node",
       "args": ["scripts/mcp-server.mjs"],

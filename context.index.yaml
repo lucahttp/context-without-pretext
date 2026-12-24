@@ -1,6 +1,6 @@
 # context.index.yaml is committed intent. The index it describes (.context/router.db) is derived and gitignored.
 version: 1
-project: context-router
+project: context-without-pretext
 
 embedding:
   # Best MRR in eval/bakeoff-results.json (hit@5 24/24, MRR 0.802 on 24 EN + ES memory questions). Apache-2.0, 768 dims, ~314 MB q8.

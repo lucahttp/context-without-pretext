@@ -108,7 +108,7 @@ export async function setupProject(options: {
   if (options.client === "vscode") {
     configPath = join(dir, ".vscode", "mcp.json");
     const config = await readJsonObject(configPath);
-    ensureObject(config, "servers")["context-router"] = {
+    ensureObject(config, "servers")["context-without-pretext"] = {
       type: "stdio",
       command: "node",
       args: [server],
@@ -118,7 +118,7 @@ export async function setupProject(options: {
   } else if (options.client === "copilot") {
     configPath = join(dir, ".github", "mcp.json");
     const config = await readJsonObject(configPath);
-    ensureObject(config, "mcpServers")["context-router"] = {
+    ensureObject(config, "mcpServers")["context-without-pretext"] = {
       type: "local",
       command: "node",
       args: [server],
@@ -128,11 +128,11 @@ export async function setupProject(options: {
   } else {
     configPath = join(dir, "opencode.json");
     if (existsSync(join(dir, "opencode.jsonc")) && !existsSync(configPath)) {
-      throw new Error("opencode.jsonc found; add mcp.servers.context-router there manually (see docs/reference.md)");
+      throw new Error("opencode.jsonc found; add mcp.servers.context-without-pretext there manually (see docs/reference.md)");
     }
     const config = await readJsonObject(configPath);
     if (!config.$schema) config.$schema = "https://opencode.ai/config.json";
-    ensureObject(ensureObject(config, "mcp"), "servers")["context-router"] = {
+    ensureObject(ensureObject(config, "mcp"), "servers")["context-without-pretext"] = {
       type: "local",
       command: ["node", server],
       timeout: { startup: 180000, catalog: 60000 },
@@ -148,7 +148,7 @@ export async function setupProject(options: {
     messages: [
       `wrote ${toPosix(configPath)}`,
       `wrote ${toPosix(skillPath)}`,
-      `Open this project in ${clientLabel(options.client)} and ask your agent to use context-router.`,
+      `Open this project in ${clientLabel(options.client)} and ask your agent to use context-without-pretext.`,
       "Or prepare an index now: context-router init && context-router sync",
       `(without the PATH link: node "${cli}" init && node "${cli}" sync)`,
     ],

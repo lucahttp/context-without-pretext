@@ -42,7 +42,7 @@ describe("setupProject (one-command client wiring)", () => {
     const config = JSON.parse(await readFile(join(dir, ".vscode", "mcp.json"), "utf8"));
     expect(config.inputs).toEqual(existing.inputs);
     expect(config.servers.other).toEqual(existing.servers.other);
-    expect(config.servers["context-router"]).toEqual({
+    expect(config.servers["context-without-pretext"]).toEqual({
       type: "stdio",
       command: "node",
       args: [mcpServer],
@@ -70,7 +70,7 @@ describe("setupProject (one-command client wiring)", () => {
     expect(result.files[0]).toBe(join(dir, ".github", "mcp.json"));
     const config = JSON.parse(await readFile(join(dir, ".github", "mcp.json"), "utf8"));
     expect(config.mcpServers.other).toEqual({ type: "local", command: "other" });
-    expect(config.mcpServers["context-router"]).toEqual({
+    expect(config.mcpServers["context-without-pretext"]).toEqual({
       type: "local",
       command: "node",
       args: [mcpServer],
@@ -93,7 +93,7 @@ describe("setupProject (one-command client wiring)", () => {
     expect(config.$schema).toBe("https://opencode.ai/config.json");
     expect(config.theme).toBe("dark");
     expect(config.mcp.servers.other).toEqual({ type: "local", command: ["x"] });
-    expect(config.mcp.servers["context-router"]).toEqual({
+    expect(config.mcp.servers["context-without-pretext"]).toEqual({
       type: "local",
       command: ["node", mcpServer],
       timeout: { startup: 180000, catalog: 60000 },

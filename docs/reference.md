@@ -12,7 +12,7 @@ Everything you need when the [README](../README.md) is not enough. Architecture 
 
 ## MCP tools
 
-The MCP server is registered as `context-router`.
+The MCP server is registered as `context-without-pretext`.
 
 | Tool | Registered for | What it does |
 | --- | --- | --- |
@@ -117,10 +117,10 @@ Adapters are not copied into the index. The router validates the request against
 
 | Client | MCP config | Skill location | Notes |
 | --- | --- | --- | --- |
-| Claude Code (plugin) | `.claude-plugin/plugin.json` → inline `mcpServers.context-router` with `${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.mjs`, skill via `skills: ["./.claude/skills"]` | `.claude/skills/context-without-pretext/SKILL.md` | Marketplace install or `claude --plugin-dir .`; server shows as `plugin:context-without-pretext:context-router`. |
+| Claude Code (plugin) | `.claude-plugin/plugin.json` → inline `mcpServers.context-without-pretext` with `${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.mjs`, skill via `skills: ["./.claude/skills"]` | `.claude/skills/context-without-pretext/SKILL.md` | Marketplace install or `claude --plugin-dir .`; server shows as `plugin:context-without-pretext:context-without-pretext`. |
 | GitHub Copilot, VS Code agent mode | `.vscode/mcp.json` (`servers`, `type: "stdio"`, `${workspaceFolder}`) | `.claude/skills/context-without-pretext/SKILL.md` (Copilot reads `.github/skills`, `.claude/skills`, `.agents/skills`) | `.vscode/mcp.json` is also used for this repo's dogfooding. |
-| GitHub Copilot CLI | `.github/mcp.json` (`mcpServers`, `type: "local"`, relative args, `tools: ["*"]`), or `copilot mcp add` → `~/.copilot/mcp-config.json` | Same `.claude/skills` skill (project); `~/.copilot/skills` (personal) | CLI does not read `.vscode/mcp.json`. |
-| OpenCode V2 | `opencode.json` (`mcp.servers`, `type: "local"`, command array, `timeout`) | Auto-discovers `.claude/skills` | Tool names `<server>_<tool>`; config reloads live. |
+| GitHub Copilot CLI | `.github/mcp.json` (`mcpServers`, `type: "local"`, relative args, `tools: ["*"]`), or `copilot mcp add context-without-pretext` → `~/.copilot/mcp-config.json` | Same `.claude/skills` skill (project); `~/.copilot/skills` (personal) | CLI does not read `.vscode/mcp.json`. |
+| OpenCode V2 | `opencode.json` (`mcp.servers.context-without-pretext`, `type: "local"`, command array, `timeout`) | Auto-discovers `.claude/skills` | Tool names `context-without-pretext_<tool>` (grouped under `context-without-pretext` in Code Mode); config reloads live. |
 | Other MCP clients | Generic `mcpServers` JSON with `node <checkout>/scripts/mcp-server.mjs` | Copy the skill folder to the client's skills directory | `CONTEXT_PROFILE=public` for read-only sessions. |
 
 The single skill copy in `.claude/skills/context-without-pretext/SKILL.md` is read by all three clients (the Claude plugin points its `skills` field at it, Copilot discovers it as a project skill, OpenCode auto-discovers it). There are no mirror copies to maintain.

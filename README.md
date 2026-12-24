@@ -51,24 +51,24 @@ The repo is a Claude Code plugin and its own marketplace; the skill and MCP serv
 /plugin install context-without-pretext --marketplace lucahttp/context-without-pretext
 ```
 
-Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout (`context-router setup claude` prints these commands too). The MCP server appears as `plugin:context-without-pretext:context-router`.
+Or add the marketplace and install by name: `/plugin marketplace add lucahttp/context-without-pretext`, then `/plugin install context-without-pretext@context-without-pretext`. Local development: `claude --plugin-dir .` from the checkout (`context-router setup claude` prints these commands too). The MCP server appears as `plugin:context-without-pretext:context-without-pretext`.
 
 ### GitHub Copilot
 
 - **VS Code agent mode**: `context-router setup vscode` writes `.vscode/mcp.json` and `.claude/skills/context-without-pretext/SKILL.md`.
-- **Copilot CLI**: `context-router setup copilot` writes `.github/mcp.json` and the same skill. Or register it once for every project: `copilot mcp add context-router -- node "<checkout>/scripts/mcp-server.mjs"`.
+- **Copilot CLI**: `context-router setup copilot` writes `.github/mcp.json` and the same skill. Or register it once for every project: `copilot mcp add context-without-pretext -- node "<checkout>/scripts/mcp-server.mjs"`.
 - Copilot CLI does not read `.vscode/mcp.json`. Copilot discovers project skills in `.claude/skills`, `.github/skills` and `.agents/skills`; `copilot skill list` shows the installed ones.
 
 ### OpenCode V2
 
-`context-router setup opencode` merges the MCP server into `opencode.json` (`mcp.servers.context-router`, `type: "local"`, command array, startup timeout for the first build) and installs the skill in `.claude/skills/`, which OpenCode auto-discovers. Config reloads live; no restart needed.
+`context-router setup opencode` merges the MCP server into `opencode.json` (`mcp.servers.context-without-pretext`, `type: "local"`, command array, startup timeout for the first build) and installs the skill in `.claude/skills/`, which OpenCode auto-discovers. Config reloads live; no restart needed.
 
 ### Any MCP client or the CLI
 
 ```json
 {
   "mcpServers": {
-    "context-router": {
+    "context-without-pretext": {
       "command": "node",
       "args": ["/path/to/context-without-pretext/scripts/mcp-server.mjs"],
       "env": { "CONTEXT_PROFILE": "private" }

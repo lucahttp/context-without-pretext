@@ -22,7 +22,7 @@ const SERVER_INSTRUCTIONS =
 /** Build the MCP server around an already-open router. Tool surface is intentionally small. */
 export function createMcpServer(router: ContextRouter): McpServer {
   const server = new McpServer(
-    { name: "context-router", version: "0.1.0" },
+    { name: "context-without-pretext", version: "0.1.0" },
     { instructions: SERVER_INSTRUCTIONS },
   );
 
@@ -248,7 +248,7 @@ export async function startMcpServer(options: StartMcpOptions = {}): Promise<voi
   });
   const server = createMcpServer(router);
   await server.connect(new StdioServerTransport());
-  console.error(`[context-router] MCP ready (profile=${router.profile}, db=${router.dbPath})`);
+  console.error(`[context-without-pretext] MCP ready (profile=${router.profile}, db=${router.dbPath})`);
   const autoSync = process.env.CONTEXT_AUTO_SYNC !== "off" && process.env.CONTEXT_AUTO_SYNC !== "0";
   if (autoSync) {
     // Detached: initialize and early tool calls are never blocked by a rebuild.
@@ -256,10 +256,10 @@ export async function startMcpServer(options: StartMcpOptions = {}): Promise<voi
       .then((report) => {
         if (report) {
           console.error(
-            `[context-router] background sync done: files=+${report.indexedFiles} chunks=+${report.indexedChunks} pending=${report.pending.length}`,
+            `[context-without-pretext] background sync done: files=+${report.indexedFiles} chunks=+${report.indexedChunks} pending=${report.pending.length}`,
           );
         }
       })
-      .catch((err) => console.error(`[context-router] background sync failed: ${errorMessage(err)}`));
+      .catch((err) => console.error(`[context-without-pretext] background sync failed: ${errorMessage(err)}`));
   }
 }

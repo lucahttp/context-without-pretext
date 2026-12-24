@@ -8,7 +8,7 @@ license: MIT
 
 Context Without Pretext is a local-first context router. It keeps a committed manifest (`context.index.yaml`) and a disposable local index (`.context/router.db`) with hybrid BM25 + vector search, optional cross-encoder rerank, citations and per-source visibility.
 
-The MCP server is named `context-router`; clients may prefix its tools (`context_*`, or `mcp__plugin_context-without-pretext_context-router__context_*` in Claude Code). Use the `context-router` server's tools.
+The MCP server is named `context-without-pretext`; clients may prefix its tools (`context_*`, or `mcp__plugin_context-without-pretext_context-without-pretext__context_*` in Claude Code). Use the `context-without-pretext` server's tools.
 
 ## Rules
 

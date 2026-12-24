@@ -1,6 +1,6 @@
 {
   "servers": {
-    "context-router": {
+    "context-without-pretext": {
       "type": "stdio",
       "command": "node",
       "args": ["${workspaceFolder}/scripts/mcp-server.mjs"],

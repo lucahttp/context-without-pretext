@@ -21,7 +21,7 @@ export class GitHubRawFetcher implements PublicRepoFetcher {
   private apiHeaders(): Record<string, string> {
     const token = this.options.token ?? process.env.GITHUB_TOKEN;
     return {
-      "User-Agent": "context-router",
+      "User-Agent": "context-without-pretext",
       Accept: "application/vnd.github+json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
@@ -52,7 +52,7 @@ export class GitHubRawFetcher implements PublicRepoFetcher {
     const rawBase = (this.options.rawBase ?? "https://raw.githubusercontent.com").replace(/\/$/, "");
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
     const response = await fetch(`${rawBase}/${repo}/${encodeURIComponent(ref)}/${encodedPath}`, {
-      headers: { "User-Agent": "context-router" },
+      headers: { "User-Agent": "context-without-pretext" },
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 20_000),
     });
     if (!response.ok) throw new Error(`GitHub raw fetch failed for ${repo}@${ref}:${path}: HTTP ${response.status}`);

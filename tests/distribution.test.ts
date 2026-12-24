@@ -194,7 +194,7 @@ describe("distribution: skill and client packaging", () => {
     expect(plugin.version).toBe(pkg.version);
     expect(plugin.license).toBe("MIT");
     expect(plugin.repository).toBe("https://github.com/lucahttp/context-without-pretext");
-    expect(plugin.mcpServers["context-router"]).toEqual({
+    expect(plugin.mcpServers["context-without-pretext"]).toEqual({
       command: "node",
       args: ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server.mjs"],
     });
@@ -216,14 +216,14 @@ describe("distribution: skill and client packaging", () => {
 
   it("ships Copilot, VS Code and OpenCode client configs that point at the wrapper", async () => {
     const vscode = await readJson(".vscode/mcp.json");
-    const server = vscode.servers["context-router"];
+    const server = vscode.servers["context-without-pretext"];
     expect(server.type).toBe("stdio");
     expect(server.command).toBe("node");
     expect(server.args).toEqual(["${workspaceFolder}/scripts/mcp-server.mjs"]);
     expect(server.env.CONTEXT_PROFILE).toBe("private");
 
     const copilot = await readJson(".github/mcp.json");
-    expect(copilot.mcpServers["context-router"]).toEqual({
+    expect(copilot.mcpServers["context-without-pretext"]).toEqual({
       type: "local",
       command: "node",
       args: ["scripts/mcp-server.mjs"],
@@ -232,8 +232,9 @@ describe("distribution: skill and client packaging", () => {
 
     const opencode = await readJson("opencode.json");
     expect(opencode.$schema).toBe("https://opencode.ai/config.json");
-    expect(opencode.mcp.servers["context-router"].type).toBe("local");
-    expect(opencode.mcp.servers["context-router"].command).toEqual(["node", "scripts/mcp-server.mjs"]);
+    expect(Object.keys(opencode.mcp.servers)).toEqual(["context-without-pretext"]);
+    expect(opencode.mcp.servers["context-without-pretext"].type).toBe("local");
+    expect(opencode.mcp.servers["context-without-pretext"].command).toEqual(["node", "scripts/mcp-server.mjs"]);
     expect(opencode.skills).toBeUndefined();
   });
 
@@ -267,7 +268,7 @@ describe("distribution: skill and client packaging", () => {
     expect(readme).toContain("context-router setup copilot");
     expect(readme).toContain("context-router setup opencode");
     expect(readme).toContain("node scripts/cli.mjs");
-    expect(readme).toContain("copilot mcp add context-router");
+    expect(readme).toContain("copilot mcp add context-without-pretext");
     for (const heading of ["## Quick start", "## Install", "## Tools", "## How it works", "## Comparisons and evaluation"]) {
       expect(readme).toContain(heading);
     }
