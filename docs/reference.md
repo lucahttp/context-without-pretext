@@ -24,7 +24,7 @@ The MCP server is registered as `context-router`.
 | `context_docs` | profiles that can see a public/wired `library_docs` adapter | `library`, `topic`, optional `version`, `limit`, `budget_tokens`. Enforces the manifest allow-list; returns sections with source paths. |
 | `context_trace` | profiles that can see a wired `code_graph` adapter | `symbol`, optional `direction` (`inbound` = callers, `outbound` = callees, `both`), `depth` 1–15. Proxies `codebase-memory-mcp trace_path`. |
 
-With the repository's full default manifest: **private = 6 tools** (search, health, sync, remember, docs, trace), **public = 4 tools** (docs, health, search, sync). With the built-in starter (no adapters declared): **private = 5** (adds `context_init`, has no docs/trace), **public = 3** (health, search, sync). Private sources are invisible to the public profile.
+The core surface is always the same: **private = 4 tools** (search, health, sync, remember; plus `context_init` while no manifest file exists) and **public = 3 tools** (health, search, sync). The built-in starter has no adapters, so it registers no adapter tools; the default manifest ships its two demo adapters commented out, so a fresh install also registers only working tools. Declaring a `library_docs` source adds `context_docs` for profiles that can see it; declaring a `code_graph` source adds `context_trace`. Private sources are invisible to the public profile.
 
 ## Environment variables
 

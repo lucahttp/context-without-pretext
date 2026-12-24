@@ -28,8 +28,8 @@ The MCP server is named `context-router`; clients may prefix its tools (`context
 | `context_sync` | Refresh the index from the manifest (incremental, idempotent). Remote failures become pending, never fatal. | none |
 | `context_init` | Private only, present only while no manifest file exists. Writes the starter `context.index.yaml` to the project root. Never overwrites. | none |
 | `context_remember` | Private only. Save a durable decision, definition or lesson as an OKF note in `context/notes/` and index it. | `title`, `content`; optional `description`, `tags` |
-| `context_docs` | Versioned library documentation via the `neuledge/context` adapter. Registered only when declared in the manifest and wired. | `library`, `topic`; optional `version`, `limit`, `budget_tokens` |
-| `context_trace` | Callers/callees of a symbol via the `codebase-memory-mcp` adapter. Registered only when declared in the manifest and wired. | `symbol`; optional `direction` (`inbound`, `outbound`, `both`), `depth` 1-15 |
+| `context_docs` | Opt-in adapter: versioned library docs via `neuledge/context`. Only registered when declared in the manifest; packages must be installed first (`context install npm/<library>`). | `library`, `topic`; optional `version`, `limit`, `budget_tokens` |
+| `context_trace` | Opt-in adapter: callers/callees of a code symbol via `codebase-memory-mcp`. Only registered when declared in the manifest. Pass the bare code symbol (for example `search`), not an MCP tool name like `context_search`. | `symbol`; optional `direction` (`inbound`, `outbound`, `both`), `depth` 1-15 |
 
 ## First run
 
@@ -71,8 +71,8 @@ On a cold checkout the wrapper installs dependencies and builds the project on f
 
 ## Troubleshooting
 
-- `context_docs` is missing: the manifest has no `library_docs` source or its adapter is not wired. Install the package for the `neuledge/context` CLI (`context install npm/<library>`) and declare `libraries` in the manifest.
-- `context_trace` is missing or fails: the manifest needs a `code_graph` source with `adapter: codebase-memory-mcp` and a `project` indexed by CBM (`codebase-memory-mcp cli index_repository --repo-path . --mode fast --name <project>`).
+- `context_docs` is missing: the manifest has no active `library_docs` source (adapters ship commented out in the default manifest). Install the package for the `neuledge/context` CLI (`context install npm/<library>`), declare `libraries` in the manifest and run `context_sync`.
+- `context_trace` is missing or fails: the manifest needs an active `code_graph` source with `adapter: codebase-memory-mcp` and a `project` indexed by CBM (`codebase-memory-mcp cli index_repository --repo-path . --mode fast --name <project>`). If it fails on `context_search` or `ContextRouter.search`, pass the bare symbol name (`search`); find it first with `context_search` and `scope: "code"`.
 - Web sources stay pending: fetching needs `firecrawl-local` on PATH. The last good copy stays searchable.
 - Rerank is slow on CPU: lower `index.rerank.topN` or remove the `index.rerank` block from the manifest, then `context_sync`.
 - Results look outdated after pulling changes: `context_sync`.

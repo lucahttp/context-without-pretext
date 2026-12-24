@@ -85,8 +85,6 @@ context-router sync                 # build / refresh .context/router.db
 context-router search "reciprocal rank fusion"
 context-router search "rrfFuse" --scope code
 context-router remember --title "Cache TTL" --content "Web sources expire after 14 days."
-context-router docs zod "coerce string"                  # adapter: neuledge/context
-context-router trace rrfFuse --direction inbound         # adapter: codebase-memory-mcp
 context-router mcp                                       # stdio MCP server
 ```
 
@@ -97,15 +95,17 @@ This repository dogfoods itself: `.claude-plugin/`, `.vscode/mcp.json`, `.github
 **Search and read**
 - `context_search` — hybrid search over `memory`, `web`, `code`, `public_code` (or `auto`). Args: `query`; optional `scope`, `limit`, `budget_tokens`, `include_deprecated`.
 - `context_health` — what is indexed, recipe, pending/stale sources, wired adapters and `manifestSource` (`file` or `starter`). Cheap; call it first.
-- `context_docs` — versioned library docs via `neuledge/context`, when declared in the manifest.
-- `context_trace` — callers/callees of a symbol via `codebase-memory-mcp`, when declared in the manifest.
 
 **Write (private profile only)**
 - `context_remember` — save a private OKF note in `context/notes/` and index it.
 - `context_sync` — incremental refresh from the manifest (also runs in the background on MCP start).
 - `context_init` — write the starter `context.index.yaml` when the project has none.
 
-Full default manifest: **6 tools in private** (search, health, sync, remember, docs, trace), **4 in public** (docs, health, search, sync). With the built-in starter (no adapters): **5 private** (adds `context_init`), **3 public**. Public never gets write tools.
+**Optional adapters** (commented in `context.index.yaml`; declared only when their CLI is ready)
+- `context_docs` — versioned library docs via `neuledge/context` (`context install npm/<library>` first).
+- `context_trace` — callers/callees via `codebase-memory-mcp`; pass the bare symbol name (for example `search`, not `context_search`).
+
+Default manifest (memory, code, cached web): **4 tools in private** (search, health, sync, remember; plus `context_init` while no manifest exists) and **3 in public** (health, search, sync). Declaring `library_docs` adds `context_docs` where the source is visible; declaring `code_graph` adds `context_trace`. Public never gets write tools.
 
 ## How it works
 
@@ -143,7 +143,7 @@ Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client a
 ## Development
 
 ```bash
-npm test               # 75 tests, 15 files
+npm test               # 76 tests, 15 files
 npm run typecheck
 npm run build
 npm run eval           # hit@k and MRR over 32 EN + ES questions

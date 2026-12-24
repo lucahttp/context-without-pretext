@@ -9,7 +9,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { HashEmbedder } from "../src/adapters/embedders.js";
 import { openContextRouter } from "../src/compose.js";
-import { manifestHash, parseManifest } from "../src/core/manifest.js";
+import { loadManifest, manifestHash, parseManifest } from "../src/core/manifest.js";
 import type { ContextRouter } from "../src/core/router.js";
 import { STARTER_MANIFEST_YAML, starterManifest, starterManifestHash, writeStarterManifest } from "../src/core/starter.js";
 import { createMcpServer } from "../src/mcp/app.js";
@@ -235,6 +235,15 @@ describe("distribution: skill and client packaging", () => {
     expect(opencode.mcp.servers["context-router"].type).toBe("local");
     expect(opencode.mcp.servers["context-router"].command).toEqual(["node", "scripts/mcp-server.mjs"]);
     expect(opencode.skills).toBeUndefined();
+  });
+
+  it("ships a default manifest with only always-working sources (adapters are opt-in)", async () => {
+    const loaded = await loadManifest(join(repoRoot, "context.index.yaml"));
+    expect(loaded.manifest.sources.map((source) => source.kind)).toEqual(["code", "memory", "web"]);
+    expect(loaded.manifest.sources.some((source) => source.kind === "code_graph" || source.kind === "library_docs")).toBe(false);
+    const yaml = await readFile(join(repoRoot, "context.index.yaml"), "utf8");
+    expect(yaml).toContain("# - id: code-graph");
+    expect(yaml).toContain("# - id: library-docs");
   });
 
   it("keeps the README short and links the deep-dive docs", async () => {

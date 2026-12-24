@@ -108,9 +108,12 @@ export function createMcpServer(router: ContextRouter): McpServer {
       {
         title: "Trace code paths",
         description:
-          "Delegate to the configured code graph adapter (codebase-memory-mcp): callers, callees or both for a symbol. Read-only; the graph is built by the adapter, not by this index.",
+          "Callers, callees or both for a code symbol via the configured code graph adapter (codebase-memory-mcp). Read-only; the graph is built by the adapter, not by this index. Pass the exact code symbol name (for example `search`), not an MCP tool name like `context_search`; search code first if unsure.",
         inputSchema: {
-          symbol: z.string().min(1).describe("Function, method or symbol name as indexed by the code graph"),
+          symbol: z
+            .string()
+            .min(1)
+            .describe("Exact function, method or symbol name as indexed by the code graph (for example `search`), not an MCP tool name"),
           direction: z
             .enum(["inbound", "outbound", "both"])
             .optional()
@@ -140,7 +143,7 @@ export function createMcpServer(router: ContextRouter): McpServer {
       {
         title: "Library documentation",
         description:
-          "Query versioned library documentation through the configured library docs adapter (neuledge/context). Only libraries declared in the manifest are allowed. Returns sections with source paths and a token budget.",
+          "Query versioned library documentation through the configured library docs adapter (neuledge/context). Only libraries declared in the manifest allow-list are allowed, and their docs must be installed first with `context install npm/<library>`. Returns sections with source paths and a token budget.",
         inputSchema: {
           library: z.string().min(1).describe("Library name, e.g. zod"),
           topic: z.string().min(1).describe("Topic or keywords, e.g. coerce string"),

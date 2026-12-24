@@ -56,12 +56,12 @@ scripts/               ensure-build.mjs, mcp-server.mjs, cli.mjs (first-run buil
 src/core/              pure domain: manifest, starter, chunking, code helpers, okf, ranking, router, lock, ports
 src/adapters/          TursoStore, Transformers/Hash embedder, Firecrawl Local fetcher, GitHub raw fetcher,
                        tree-sitter code chunker, transformers reranker, CBM + neuledge CLI adapters, runCli
-src/mcp/               MCP server (6 tools private / 4 public with the full manifest; 5 / 3 with the starter),
-                       background bootstrap on start
+src/mcp/               MCP server (4 core tools private + context_init while starter; 3 public;
+                       adapters add context_docs/context_trace when declared), background bootstrap
 src/cli/               init, sync, search, docs, trace, health, remember, mcp/serve, eval
 src/compose.ts         composition root (wires store, embedder, fetchers, chunker, reranker and adapters)
 src/eval/              retrieval eval runner + embedding bake-off runner
-tests/                 unit + integration tests (15 files, 75 tests: store concurrency, starter fallback,
+tests/                 unit + integration tests (15 files, 76 tests: store concurrency, starter fallback,
                        packaging/skill discovery, setup CLI, adapters with CLI fixtures, privacy canaries,
                        MCP transport, OKF conformance/lifecycle, tree-sitter chunking, rerank, public_code,
                        bootstrap, paths)

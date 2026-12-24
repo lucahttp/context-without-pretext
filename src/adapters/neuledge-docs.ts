@@ -1,5 +1,5 @@
 import type { LibraryDocsAdapter } from "../core/ports.js";
-import type { DocsHit } from "../core/types.js";
+import { errorMessage, type DocsHit } from "../core/types.js";
 import { defaultBin, parseJsonOutput, runCli } from "./run-cli.js";
 
 export interface NeuledgeContextAdapterOptions {
@@ -41,10 +41,21 @@ export class NeuledgeContextCliAdapter implements LibraryDocsAdapter {
       env.USERPROFILE = this.options.home;
       env.HOME = this.options.home;
     }
-    const { stdout } = await runCli(bin, ["query", library, input.topic], {
-      timeoutMs: this.options.timeoutMs ?? 30_000,
-      env,
-    });
+    let stdout: string;
+    try {
+      ({ stdout } = await runCli(bin, ["query", library, input.topic], {
+        timeoutMs: this.options.timeoutMs ?? 30_000,
+        env,
+      }));
+    } catch (err) {
+      const message = errorMessage(err);
+      if (/no packages installed|not installed/i.test(message)) {
+        throw new Error(
+          `${message}. Install docs with \`context install npm/${input.library}\` (or remove the library_docs source from context.index.yaml)`,
+        );
+      }
+      throw err;
+    }
     const raw = parseJsonOutput(stdout) as RawDocsAnswer;
     const items = Array.isArray(raw.results) ? raw.results : [];
     const results: DocsHit[] = items

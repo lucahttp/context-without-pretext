@@ -52,16 +52,18 @@ sources:
       - https://docs.turso.tech/guides/code-indexing
       - https://docs.firecrawl.dev/quickstarts/firecrawl-local
 
-  # Adapter sources are queried live by the adapters (not indexed here).
-  - id: code-graph
-    kind: code_graph
-    visibility: private
-    adapter: codebase-memory-mcp
-    project: context-router-demo # CBM project name: codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-router-demo
-
-  - id: library-docs
-    kind: library_docs
-    visibility: public
-    adapter: neuledge-context
-    libraries: [zod] # allow-list; omit to allow any installed package
-    home: .cache/context-home # optional: repo-local ~/.context cache for demos; omit to use your ~/.context packages
+  # Optional query-time adapters (not indexed). They are commented out so the default install
+  # works with no extra CLIs. Uncomment a block after preparing its tool:
+  #
+  # - id: code-graph
+  #   kind: code_graph
+  #   visibility: private
+  #   adapter: codebase-memory-mcp
+  #   project: context-router-demo # codebase-memory-mcp cli index_repository --repo-path . --mode fast --name context-router-demo
+  #
+  # - id: library-docs
+  #   kind: library_docs
+  #   visibility: public
+  #   adapter: neuledge-context
+  #   libraries: [zod] # allow-list; omit to allow any installed package
+  #   home: .cache/context-home # optional: repo-local ~/.context cache; omit to use your ~/.context packages
