@@ -52,15 +52,20 @@ context-without-pretext health [--json]
 context-without-pretext sync [--offline]
 context-without-pretext search "<query>" [--scope auto|memory|web|code|public_code] [--limit N] [--budget TOKENS] [--include-deprecated] [--json]
 context-without-pretext docs <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
-context-without-pretext trace <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
+context-without-pretext trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
+context-without-pretext graph    [--out FILE] [--profile NAME] [--json]
 context-without-pretext remember --title T --content C [--description D] [--tag TAG]...
 context-without-pretext mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
 context-without-pretext eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
 ```
 
-Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
+Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--out FILE`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
 
 `setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the skill into `.claude/skills/context-without-pretext/SKILL.md` with `${CLAUDE_PLUGIN_ROOT}` replaced by this checkout's path. `setup claude` only prints the plugin install commands. Run inside the Context Without Pretext source checkout itself, `setup` changes nothing (the repo already commits its own configs and skill).
+
+### IDEA Y FUENTES graph
+
+`graph` writes a self-contained interactive HTML diagram (default `.context/graph.html`) from the manifest and its OKF memory files, with no index or network needed. Ideas are memory concepts that are not source-like; sources are `Source`/`Reference` concepts plus manifest `web`, `public_code`, `code` and adapter declarations. An idea links to sources through frontmatter `sources: [slug-or-url, ...]`. `--profile public` drops private sources and concepts before rendering, and `graph: false` in frontmatter hides a concept. Details and the spatial-workspace `IdeaGraph` lineage: [IDEA Y FUENTES graph](idea-graph.md).
 
 ## Manifest
 

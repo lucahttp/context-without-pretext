@@ -59,12 +59,13 @@ The MCP server is named `context-without-pretext`; clients may prefix its tools 
 
 ## CLI equivalents
 
-The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `health`, `remember`, `init`, `mcp`/`serve`, `eval`). In the commands below, `${CLAUDE_PLUGIN_ROOT}` stands for the Context Without Pretext install directory: Claude Code substitutes it automatically; elsewhere run `context-without-pretext setup` once or replace it with your checkout path.
+The same operations exist in the CLI (`sync`, `search`, `docs`, `trace`, `graph`, `health`, `remember`, `init`, `mcp`/`serve`, `eval`). In the commands below, `${CLAUDE_PLUGIN_ROOT}` stands for the Context Without Pretext install directory: Claude Code substitutes it automatically; elsewhere run `context-without-pretext setup` once or replace it with your checkout path.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" init
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" sync
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" graph --out .context/graph.html
 ```
 
 On a cold checkout the wrapper installs dependencies and builds the project on first run; this can take a minute. If an MCP client times out on the very first start, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/cli.mjs" health` once and reconnect.

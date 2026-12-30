@@ -14,6 +14,7 @@ This directory is an Open Knowledge Format (OKF) bundle. Start with the [README]
 * [Reference](reference.md) - MCP tools, CLI, environment variables, manifest fields, source kinds, adapters and client config files.
 * [Comparisons and evaluation](comparisons.md) - Prior art, embedding and reranker bake-offs, full-index eval and composition with other tools.
 * [Glossary](glossary.md) - Definitions for manifest, derived index, source kinds, visibility, RRF and chunk keys.
+* [IDEA Y FUENTES graph](idea-graph.md) - How `graph` turns the manifest and OKF memory into a self-contained interactive diagram.
 
 # Decisions
 

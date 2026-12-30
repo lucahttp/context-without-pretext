@@ -53,18 +53,19 @@ Turso holds an exclusive OS lock for the lifetime of a read-write connection, so
 .vscode/mcp.json       VS Code agent mode config (servers, stdio, ${workspaceFolder})
 opencode.json          OpenCode V2 config (mcp.servers)
 scripts/               ensure-build.mjs, mcp-server.mjs, cli.mjs (first-run build + wrappers; bin `context-without-pretext`)
-src/core/              pure domain: manifest, starter, chunking, code helpers, okf, ranking, router, lock, ports
+src/core/              pure domain: manifest, starter, chunking, code helpers, okf, ranking, router, lock, graph, ports
 src/adapters/          TursoStore, Transformers/Hash embedder, Firecrawl Local fetcher, GitHub raw fetcher,
                        tree-sitter code chunker, transformers reranker, CBM + neuledge CLI adapters, runCli
+src/graph/             self-contained IDEA Y FUENTES HTML renderer (canvas, no external assets)
 src/mcp/               MCP server (4 core tools private + context_init while starter; 3 public;
                        adapters add context_docs/context_trace when declared), background bootstrap
-src/cli/               init, sync, search, docs, trace, health, remember, mcp/serve, eval
+src/cli/               init, sync, search, docs, trace, graph, health, remember, mcp/serve, eval
 src/compose.ts         composition root (wires store, embedder, fetchers, chunker, reranker and adapters)
 src/eval/              retrieval eval runner + embedding bake-off runner
-tests/                 unit + integration tests (15 files, 77 tests: store concurrency, starter fallback,
+tests/                 unit + integration tests (16 files, 85 tests: store concurrency, starter fallback,
                        packaging/skill discovery, setup CLI, adapters with CLI fixtures, privacy canaries,
                        MCP transport, OKF conformance/lifecycle, tree-sitter chunking, rerank, public_code,
-                       bootstrap, paths)
+                       bootstrap, paths, IDEA Y FUENTES graph privacy/escaping)
 docs/                  OKF bundle: architecture, reference, comparisons, glossary, OKF lifecycle, ADR 0001, assets
 context/               private OKF notes written by context_remember (also indexed by default)
 eval/                  questions.yaml (32), bakeoff.yaml + bakeoff.questions.yaml (24), bakeoff-results.json

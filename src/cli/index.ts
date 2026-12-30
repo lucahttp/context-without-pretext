@@ -16,6 +16,7 @@ Usage:
   context-without-pretext docs     <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
   context-without-pretext trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
   context-without-pretext health   [--json]
+  context-without-pretext graph    [--out FILE] [--json]   (IDEA Y FUENTES interactive diagram)
   context-without-pretext remember --title T --content C [--description D] [--tag TAG]...
   context-without-pretext mcp      (stdio MCP server; alias: serve)
   context-without-pretext eval     [--questions FILE] [--json]
@@ -28,6 +29,7 @@ Options:
   --dir DIR         With setup: target project directory (default: current directory)
   --offline         Disable remote fetching during sync
   --force           With init: overwrite an existing manifest
+  --out FILE        With graph: output HTML file (default: .context/graph.html)
   --json            Machine-readable output
   --version, -v     Print the version
 `;
@@ -101,6 +103,7 @@ async function main(): Promise<void> {
       "min-hit": { type: "string" },
       k: { type: "string" },
       dir: { type: "string" },
+      out: { type: "string" },
     },
   });
 
@@ -293,6 +296,24 @@ async function main(): Promise<void> {
       }
     } finally {
       await router.close();
+    }
+    return;
+  }
+
+  if (command === "graph") {
+    const { generateGraph } = await import("./graph.js");
+    const result = await generateGraph({
+      ...(manifestPath ? { manifestPath } : {}),
+      ...(values.out ? { outPath: values.out } : {}),
+      profile,
+    });
+    if (values.json) {
+      console.log(JSON.stringify(result.data, null, 2));
+    } else {
+      const { stats } = result.data;
+      console.log(
+        `project=${result.data.project} profile=${result.data.profile} ideas=${stats.ideas} sources=${stats.sources} links=${stats.links} out=${result.outputPath}`,
+      );
     }
     return;
   }

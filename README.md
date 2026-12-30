@@ -85,6 +85,7 @@ context-without-pretext sync                 # build / refresh .context/index.db
 context-without-pretext search "reciprocal rank fusion"
 context-without-pretext search "rrfFuse" --scope code
 context-without-pretext remember --title "Cache TTL" --content "Web sources expire after 14 days."
+context-without-pretext graph                          # write .context/graph.html (IDEA Y FUENTES)
 context-without-pretext mcp                                       # stdio MCP server
 ```
 
@@ -124,7 +125,7 @@ flowchart LR
 3. Search fetches lexical and vector lists per kind, fuses them with weighted RRF, optionally reranks the top candidates with a cross-encoder, and returns cited chunks within `budget_tokens`.
 4. The skill tells the agent when to search, how to cite (`path > title`), which `scope` to use, how to read OKF flags, and when to remember a decision.
 
-Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client access, privacy, limits), [Reference](docs/reference.md) (manifest fields, source kinds, adapters, environment variables, client files) and [OKF lifecycle](docs/okf-lifecycle.md).
+Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client access, privacy, limits), [Reference](docs/reference.md) (manifest fields, source kinds, adapters, environment variables, client files), [OKF lifecycle](docs/okf-lifecycle.md) and [IDEA Y FUENTES graph](docs/idea-graph.md).
 
 ## Comparisons and evaluation
 
@@ -143,7 +144,7 @@ Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client a
 ## Development
 
 ```bash
-npm test               # 77 tests, 15 files
+npm test               # 85 tests, 16 files
 npm run typecheck
 npm run build
 npm run eval           # hit@k and MRR over 32 EN + ES questions
