@@ -1,0 +1,26 @@
+# Offline CI eval recipe: deterministic lexical-only setup over a tiny stable fixture corpus.
+# Run with: npm run eval:offline
+version: 1
+project: context-without-pretext-offline-eval
+
+embedding:
+  provider: hash
+  model: hash-offline-eval
+  dims: 256
+
+chunker:
+  maxTokens: 200
+  overlapTokens: 32
+
+index:
+  rrfK: 60
+  lexicalWeight: 1
+  vectorWeight: 0
+  minVectorSimilarity: 0
+
+sources:
+  - id: fixtures
+    kind: memory
+    visibility: private
+    paths:
+      - "eval/fixtures/offline/**/*.md"

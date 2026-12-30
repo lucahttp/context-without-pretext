@@ -161,8 +161,9 @@ describe("starter manifest", () => {
 });
 
 describe("distribution: skill and client packaging", () => {
-  it("ships one skill file that Claude plugin, Copilot and OpenCode all discover", async () => {
-    const canonicalPath = join(repoRoot, ".claude/skills/context-without-pretext/SKILL.md");
+  it("ships one progressive-disclosure skill folder that Claude plugin, Copilot and OpenCode all discover", async () => {
+    const skillDir = join(repoRoot, ".claude/skills/context-without-pretext");
+    const canonicalPath = join(skillDir, "SKILL.md");
     const canonical = await readFile(canonicalPath, "utf8");
     // One source of truth: no duplicate copies under skills/ or .github/skills/.
     expect(existsSync(join(repoRoot, "skills"))).toBe(false);
@@ -179,9 +180,24 @@ describe("distribution: skill and client packaging", () => {
     expect(frontmatter.description.length).toBeLessThanOrEqual(1024);
     expect(frontmatter.license).toBe("MIT");
     expect(canonical).not.toContain("context-router");
+    // Level 1/2 stays lean; level 3 lives in references/ and scripts/.
+    expect(canonical.length).toBeLessThan(6000);
+    const references = ["tools.md", "manifest.md", "cli.md", "troubleshooting.md"];
+    for (const ref of references) {
+      const refPath = join(skillDir, "references", ref);
+      expect(existsSync(refPath), ref).toBe(true);
+      expect(canonical).toContain(`references/${ref}`);
+    }
+    expect(existsSync(join(skillDir, "scripts", "context.mjs"))).toBe(true);
+    const allSkillText = [canonical, ...(await Promise.all(references.map((ref) => readFile(join(skillDir, "references", ref), "utf8"))))].join("\n");
+    expect(allSkillText).not.toContain("context-router");
     // The skill documents every MCP tool that exists, including the starter-only init tool.
     for (const tool of ["context_search", "context_health", "context_sync", "context_init", "context_remember", "context_docs", "context_trace"]) {
       expect(canonical).toContain(tool);
+    }
+    // Resources/skills-extension methods and prompts are documented too.
+    for (const surface of ["skills/list", "skills/get", "resources/directory/read", "context_brief", "remember_decision"]) {
+      expect(allSkillText).toContain(surface);
     }
   });
 
@@ -257,6 +273,10 @@ describe("distribution: skill and client packaging", () => {
       "docs/reference.md",
       "docs/comparisons.md",
       "docs/okf-lifecycle.md",
+      "docs/idea-graph.md",
+      "docs/mcp-skills.md",
+      "docs/filesystem.md",
+      "docs/code-mode.md",
       "AGENTS.md",
       "LICENSE",
     ]) {
@@ -277,12 +297,36 @@ describe("distribution: skill and client packaging", () => {
     }
   });
 
-  it("ships the wrapper scripts, MIT license and package metadata", async () => {
+  it("ships the wrapper scripts, MIT license and package/release metadata", async () => {
     const pkg = await readJson("package.json");
     expect(pkg.name).toBe("context-without-pretext");
     expect(pkg.license).toBe("MIT");
     expect(pkg.repository.url).toBe("git+https://github.com/lucahttp/context-without-pretext.git");
     expect(pkg.bin).toEqual({ "context-without-pretext": "scripts/cli.mjs" });
+    expect(pkg.private).toBeUndefined();
+    expect(pkg.mcpName).toBe("io.github.lucahttp/context-without-pretext");
+    expect(pkg.files).toEqual(expect.arrayContaining(["dist", "scripts", ".claude", "docs"]));
+    expect(pkg.scripts.prepack).toBe("npm run build");
+    expect(pkg.scripts["eval:offline"]).toContain("eval.offline.index.yaml");
+    const server = await readJson("server.json");
+    expect(server.name).toBe(pkg.mcpName);
+    expect(server.version).toBe(pkg.version);
+    expect(server.description.length).toBeLessThanOrEqual(100);
+    expect(server.packages).toEqual([
+      expect.objectContaining({
+        registryType: "npm",
+        identifier: "context-without-pretext",
+        version: pkg.version,
+        transport: { type: "stdio" },
+      }),
+    ]);
+    expect(server.repository).toEqual({
+      url: "https://github.com/lucahttp/context-without-pretext",
+      source: "github",
+    });
+    const ci = await readFile(join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
+    expect(ci).toContain("npm run eval:offline");
+    expect(existsSync(join(repoRoot, ".github", "workflows", "release.yml"))).toBe(true);
 
     for (const script of ["scripts/ensure-build.mjs", "scripts/mcp-server.mjs", "scripts/cli.mjs"]) {
       expect(existsSync(join(repoRoot, script)), script).toBe(true);

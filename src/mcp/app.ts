@@ -1,9 +1,21 @@
+import { existsSync, readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { ErrorCode, McpError, type ServerCapabilities } from "@modelcontextprotocol/sdk/types.js";
+import { stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 import { openContextRouter, type OpenRouterOptions } from "../compose.js";
 import type { ContextRouter } from "../core/router.js";
 import { errorMessage, type Profile } from "../core/types.js";
+import {
+  getSkillResult,
+  listSkillsResult,
+  loadSkill,
+  readSkillDirectory,
+  SKILL_EXTENSION,
+  skillResourceMeta,
+  type LoadedSkill,
+} from "./skills.js";
 
 export interface StartMcpOptions extends OpenRouterOptions {
   profile?: Profile;
@@ -17,7 +29,38 @@ function textResult(payload: unknown, isError = false) {
 }
 
 const SERVER_INSTRUCTIONS =
-  "Local-first context router. Call context_health first. Prefer context_search before reading many files and cite hits by path and title. Call context_sync when results say the index is stale or empty. In the private profile, context_remember saves durable decisions as OKF notes; the public profile is read-only and only sees public sources. Use context_docs and context_trace when they are registered.";
+  "Local-first context router. Call context_health first. Prefer context_search before reading many files and cite hits by path and title. Call context_sync when results say the index is stale or empty. In the private profile, context_remember saves durable decisions as OKF notes; the public profile is read-only and only sees public sources. Use context_docs and context_trace when they are registered. The bundled skill is served as skill://context-without-pretext/SKILL.md (skills/list, skills/get, resources/read); context://manifest and context://health are resources, and the prompts context_brief and remember_decision are available.";
+
+const SERVER_NAME = "context-without-pretext";
+const SERVER_VERSION = "0.1.0";
+
+const DiscoverRequestSchema = z.object({
+  method: z.literal("server/discover"),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+const SkillsListRequestSchema = z.object({
+  method: z.literal("skills/list"),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+const SkillsGetRequestSchema = z.object({
+  method: z.literal("skills/get"),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+const ReadResourceDirectoryRequestSchema = z.object({
+  method: z.literal("resources/directory/read"),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+
+function manifestResourceText(router: ContextRouter): string {
+  if (router.profile === "private" && existsSync(router.manifestPath)) {
+    return readFileSync(router.manifestPath, "utf8");
+  }
+  const manifest =
+    router.profile === "public"
+      ? { ...router.manifest, sources: router.manifest.sources.filter((source) => source.visibility === "public") }
+      : router.manifest;
+  return stringifyYaml(manifest);
+}
 
 /** Build the MCP server around an already-open router. Tool surface is intentionally small. */
 export function createMcpServer(router: ContextRouter): McpServer {
@@ -219,6 +262,128 @@ export function createMcpServer(router: ContextRouter): McpServer {
       },
     );
   }
+
+  const skill: LoadedSkill = loadSkill();
+
+  // Agent Skills, served over the MCP Resources primitive (MCP Skills extension).
+  for (const file of skill.files) {
+    const meta = skillResourceMeta(skill, file);
+    server.registerResource(
+      meta.name,
+      file.uri,
+      { description: meta.description, mimeType: meta.mimeType },
+      async (uri) => ({
+        contents: [{ uri: uri.href, mimeType: file.mimeType, text: file.content }],
+      }),
+    );
+  }
+
+  // Context resources: manifest intent and live health snapshot, filtered by profile.
+  server.registerResource(
+    "context://manifest",
+    "context://manifest",
+    {
+      title: "Context manifest",
+      description: "Committed context.index.yaml intent (private sources filtered out in the public profile).",
+      mimeType: "application/yaml",
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "application/yaml", text: manifestResourceText(router) }],
+    }),
+  );
+  server.registerResource(
+    "context://health",
+    "context://health",
+    {
+      title: "Context health",
+      description: "Same JSON snapshot as the context_health tool for the active profile.",
+      mimeType: "application/json",
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(await router.health(), null, 2) }],
+    }),
+  );
+
+  // MCP Skills extension methods + forward-compatible server/discover (base protocol 2026-07-28).
+  // The SDK negotiates up to 2025-11-25; these handlers are additive and use the Resources primitive.
+  const skills: LoadedSkill[] = [skill];
+  const rawServer = server.server as unknown as {
+    getCapabilities(): Record<string, unknown>;
+    setRequestHandler(schema: unknown, handler: (request: { params?: { uri?: unknown } }) => Promise<unknown>): void;
+  };
+  rawServer.setRequestHandler(DiscoverRequestSchema, async () => ({
+    protocolVersion: "2026-07-28",
+    capabilities: rawServer.getCapabilities(),
+    serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+    instructions: SERVER_INSTRUCTIONS,
+  }));
+  rawServer.setRequestHandler(SkillsListRequestSchema, async () => listSkillsResult(skills));
+  rawServer.setRequestHandler(SkillsGetRequestSchema, async (request) => {
+    const uri = typeof request?.params?.uri === "string" ? request.params.uri : "";
+    const result = getSkillResult(skills, uri);
+    if (!result) throw new McpError(ErrorCode.InvalidParams, `No skill is served at ${uri || "(missing uri)"}`);
+    return result;
+  });
+  rawServer.setRequestHandler(ReadResourceDirectoryRequestSchema, async (request) => {
+    const uri = typeof request?.params?.uri === "string" ? request.params.uri : "";
+    const result = readSkillDirectory(skills, uri);
+    if (!result) throw new McpError(ErrorCode.InvalidParams, `${uri || "(missing uri)"} is not a directory resource`);
+    return result;
+  });
+
+  // Prompts: small workflow starters that point at the tools and resources.
+  server.registerPrompt(
+    "context_brief",
+    {
+      title: "Build a cited context brief",
+      description: "Ground a topic in this project's docs, notes and sources with a short, cited brief.",
+      argsSchema: { topic: z.string().min(1).describe("Topic or question to brief") },
+    },
+    async ({ topic }) => ({
+      description: `Cited context brief about: ${topic}`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Build a cited context brief about: ${topic}\n\n` +
+              "1. Call context_health first and note the profile, indexed sources and any stale or pending ones.\n" +
+              "2. Search with context_search (choose scope when useful) using a modest budget_tokens; search again with a different query if needed.\n" +
+              "3. Answer with facts cited as `path > title`, list decisions and gaps, and never invent citations.",
+          },
+        },
+      ],
+    }),
+  );
+  server.registerPrompt(
+    "remember_decision",
+    {
+      title: "Remember a decision",
+      description: "Save a durable decision, definition or lesson as a private OKF note.",
+      argsSchema: { decision: z.string().min(1).describe("Decision or lesson to remember") },
+    },
+    async ({ decision }) => ({
+      description: "Record a durable decision in private memory",
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Record this durable decision in private memory with context_remember: ${decision}\n\n` +
+              "Use a short title, the rationale and alternatives in content, and 1-5 tags. One note per decision. Never store secrets or personal data. If the tool is unavailable, say the profile is public/read-only.",
+          },
+        },
+      ],
+    }),
+  );
+
+  // Advertise the skills extension in initialize capabilities (and experimental, readable by older SDKs).
+  server.server.registerCapabilities({
+    experimental: { [SKILL_EXTENSION]: { directoryRead: true } },
+    extensions: { [SKILL_EXTENSION]: { directoryRead: true } },
+  } as unknown as ServerCapabilities);
 
   return server;
 }

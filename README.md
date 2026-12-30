@@ -16,6 +16,7 @@ A local-first **MCP server + skill** for Claude Code, GitHub Copilot and OpenCod
 - **Simple to trust.** A committed `context.index.yaml` declares every source; `.context/index.db` is derived and gitignored. `private` sees everything and can save notes; `public` sees only public sources and has no write tools.
 - **Cited, not dumped.** Hybrid BM25 + vector search per kind, reciprocal rank fusion, optional cross-encoder rerank, token budget, OKF status/trust/staleness flags.
 - **Compose, don't duplicate.** Code graph from `codebase-memory-mcp`, library docs from `neuledge/context`, web snapshots from Firecrawl Local, code symbols from tree-sitter, notes in OKF v0.3.
+- **Small surface, latest patterns.** 4 core MCP tools (~600 tokens of schemas), MCP Resources + the MCP Skills extension (`skill://`, `skills/list`, `skills/get`, `resources/directory/read`), prompts, an Agent Skill in 3 progressive-disclosure levels, and `fs`: an mcpfs-inspired cross-platform `tools/` + `resources/` + `skills/` projection.
 - **Zero setup in a new project.** No manifest yet? The server uses a built-in starter; the skill (or `context_init`) writes `context.index.yaml`, syncs and answers.
 
 ## Quick start
@@ -29,7 +30,7 @@ npm link                      # adds `context-without-pretext` to your PATH (npm
 context-without-pretext health         # first run: install + build, then starter health
 ```
 
-`npm link` is a one-time step per checkout. Without it, replace `context-without-pretext` with `node scripts/cli.mjs` in every command; to remove the command later, run `npm unlink -g context-without-pretext`. `context-without-pretext --version` prints the version.
+`npm link` is a one-time step per checkout. Without it, replace `context-without-pretext` with `node scripts/cli.mjs` in every command; to remove the command later, run `npm unlink -g context-without-pretext`. `context-without-pretext --version` prints the version. Package metadata (`mcpName`, `files`, `server.json`, release workflow on `v*` tags) is ready for npm and the MCP Registry; `npm publish` needs an npm login/`NPM_TOKEN`.
 
 Wire it into any project with one command — writes the client config and installs the skill:
 
@@ -86,6 +87,7 @@ context-without-pretext search "reciprocal rank fusion"
 context-without-pretext search "rrfFuse" --scope code
 context-without-pretext remember --title "Cache TTL" --content "Web sources expire after 14 days."
 context-without-pretext graph                          # write .context/graph.html (IDEA Y FUENTES)
+context-without-pretext fs                             # write .context/fs (mcpfs-inspired tree)
 context-without-pretext mcp                                       # stdio MCP server
 ```
 
@@ -108,6 +110,10 @@ This repository dogfoods itself: `.claude-plugin/`, `.vscode/mcp.json`, `.github
 
 Default manifest (memory, code, cached web): **4 tools in private** (search, health, sync, remember; plus `context_init` while no manifest exists) and **3 in public** (health, search, sync). Declaring `library_docs` adds `context_docs` where the source is visible; declaring `code_graph` adds `context_trace`. Public never gets write tools.
 
+**Resources, skills extension and prompts.** Standard MCP resources: `skill://context-without-pretext/SKILL.md` plus `references/*.md` and `scripts/context.mjs`, `context://manifest` (private sources filtered in public) and `context://health`. The server also implements the MCP Skills extension (`io.modelcontextprotocol/skills`: `skills/list`, `skills/get`, `resources/directory/read`, `directoryRead: true`) with a `server/discover` response for base revision `2026-07-28` (the SDK still negotiates `2025-11-25`; handlers are additive). Prompts: `context_brief` and `remember_decision`. See [MCP resources, skills extension and prompts](docs/mcp-skills.md).
+
+**Filesystem projection (`fs`).** Writes a cross-platform, mcpfs-inspired tree to `.context/fs/`: `tools/<name>.mjs` (+ sh/cmd) with `--help` and JSON input, `resources/context/{manifest.yaml,health.json}`, `skills/context-without-pretext/`, and a local `search` catalog — no FUSE or admin needed. See [Filesystem projection](docs/filesystem.md) and [Code mode and context patterns](docs/code-mode.md).
+
 ## How it works
 
 ```mermaid
@@ -125,7 +131,7 @@ flowchart LR
 3. Search fetches lexical and vector lists per kind, fuses them with weighted RRF, optionally reranks the top candidates with a cross-encoder, and returns cited chunks within `budget_tokens`.
 4. The skill tells the agent when to search, how to cite (`path > title`), which `scope` to use, how to read OKF flags, and when to remember a decision.
 
-Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client access, privacy, limits), [Reference](docs/reference.md) (manifest fields, source kinds, adapters, environment variables, client files), [OKF lifecycle](docs/okf-lifecycle.md) and [IDEA Y FUENTES graph](docs/idea-graph.md).
+Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client access, privacy, limits), [Reference](docs/reference.md) (manifest fields, source kinds, adapters, environment variables, client files), [OKF lifecycle](docs/okf-lifecycle.md), [IDEA Y FUENTES graph](docs/idea-graph.md), [MCP skills/resources](docs/mcp-skills.md), [Filesystem projection](docs/filesystem.md) and [Code mode](docs/code-mode.md).
 
 ## Comparisons and evaluation
 
@@ -144,10 +150,11 @@ Deep dives: [Architecture](docs/architecture.md) (pipeline, sync, multi-client a
 ## Development
 
 ```bash
-npm test               # 85 tests, 16 files
+npm test               # 91 tests, 18 files
 npm run typecheck
 npm run build
-npm run eval           # hit@k and MRR over 32 EN + ES questions
+npm run eval:offline   # deterministic hash-embedding eval used in CI
+npm run eval           # hit@k and MRR over 32 EN + ES questions (needs sync + models)
 npm run bakeoff -- --out eval/bakeoff-results.json
 claude plugin validate .
 ```

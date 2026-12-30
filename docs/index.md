@@ -15,6 +15,9 @@ This directory is an Open Knowledge Format (OKF) bundle. Start with the [README]
 * [Comparisons and evaluation](comparisons.md) - Prior art, embedding and reranker bake-offs, full-index eval and composition with other tools.
 * [Glossary](glossary.md) - Definitions for manifest, derived index, source kinds, visibility, RRF and chunk keys.
 * [IDEA Y FUENTES graph](idea-graph.md) - How `graph` turns the manifest and OKF memory into a self-contained interactive diagram.
+* [MCP resources, skills extension and prompts](mcp-skills.md) - Resources, `io.modelcontextprotocol/skills`, `server/discover` shim and prompts.
+* [Filesystem projection (mcpfs-inspired)](filesystem.md) - `fs`: cross-platform tools/resources/skills tree and local catalog search.
+* [Code mode and context patterns](code-mode.md) - Anthropic code execution/Agent Skills/advanced tool use and OpenAI mcpfs vs this router.
 
 # Decisions
 

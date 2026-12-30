@@ -2,7 +2,7 @@
   "name": "context-without-pretext",
   "displayName": "Context Without Pretext",
   "version": "0.1.0",
-  "description": "Local-first context router MCP. Hybrid search over a repo's own docs, notes, code symbols and cached web sources, with an agent skill for Claude Code, GitHub Copilot and OpenCode.",
+  "description": "Local-first context router MCP. Hybrid search over a repo's own docs, notes, code symbols and cached web sources, with MCP resources, the Skills extension, prompts, an mcpfs-inspired fs projection and a progressive-disclosure agent skill for Claude Code, GitHub Copilot and OpenCode.",
   "author": {
     "name": "lucahttp"
   },

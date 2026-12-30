@@ -57,15 +57,16 @@ src/core/              pure domain: manifest, starter, chunking, code helpers, o
 src/adapters/          TursoStore, Transformers/Hash embedder, Firecrawl Local fetcher, GitHub raw fetcher,
                        tree-sitter code chunker, transformers reranker, CBM + neuledge CLI adapters, runCli
 src/graph/             self-contained IDEA Y FUENTES HTML renderer (canvas, no external assets)
-src/mcp/               MCP server (4 core tools private + context_init while starter; 3 public;
-                       adapters add context_docs/context_trace when declared), background bootstrap
-src/cli/               init, sync, search, docs, trace, graph, health, remember, mcp/serve, eval
+src/mcp/               MCP server (tools private/public, MCP resources + Skills extension shim + prompts,
+                       background bootstrap) and skill loader
+src/cli/               init, sync, search, docs, trace, graph, fs, health, remember, mcp/serve, eval, setup
 src/compose.ts         composition root (wires store, embedder, fetchers, chunker, reranker and adapters)
 src/eval/              retrieval eval runner + embedding bake-off runner
-tests/                 unit + integration tests (16 files, 85 tests: store concurrency, starter fallback,
+tests/                 unit + integration tests (18 files, 91 tests: store concurrency, starter fallback,
                        packaging/skill discovery, setup CLI, adapters with CLI fixtures, privacy canaries,
                        MCP transport, OKF conformance/lifecycle, tree-sitter chunking, rerank, public_code,
-                       bootstrap, paths, IDEA Y FUENTES graph privacy/escaping)
+                       bootstrap, paths, IDEA Y FUENTES graph privacy/escaping, MCP skills extension/resources/
+                       prompts, mcpfs-inspired fs projection)
 docs/                  OKF bundle: architecture, reference, comparisons, glossary, OKF lifecycle, ADR 0001, assets
 context/               private OKF notes written by context_remember (also indexed by default)
 eval/                  questions.yaml (32), bakeoff.yaml + bakeoff.questions.yaml (24), bakeoff-results.json
@@ -73,7 +74,9 @@ eval/                  questions.yaml (32), bakeoff.yaml + bakeoff.questions.yam
 
 ## What V0 does not do
 
-- No MCP HTTP transport; stdio only. No file watcher: sync happens via `context_sync`, CLI or the MCP start bootstrap.
+- No MCP HTTP transport or OAuth; stdio only. No file watcher: sync happens via `context_sync`, CLI or the MCP start bootstrap.
+- No FUSE/virtio-fs mount: `fs` is a cross-platform userspace directory projection, not a kernel filesystem. Tool scripts in it are live actions (they can sync or remember), not read-only.
+- No code-execution sandbox: code-mode workflows use the CLI `--json` commands in the host's shell; tool definitions are small (~600 tokens for 4 tools) so Tool Search Tool is not needed.
 - `public_code` fetches files through GitHub's API and raw host at a pinned ref; it does not clone repositories, resolve movable branch tips to a SHA, or run their code. Pin a tag or commit for reproducibility.
 - No cross-encoder GPU batching; rerank runs on CPU in-process.
 - Code chunking splits long symbols into same-titled parts (capped at 2 per `path#title` in results); no call-graph analysis in this index (use `context_trace` / CBM).

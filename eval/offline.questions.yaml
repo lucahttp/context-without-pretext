@@ -1,0 +1,35 @@
+# Fast deterministic eval set for CI over eval/fixtures/offline (lexical-only hash setup, no downloads).
+questions:
+  - id: offline-manifest
+    query: "committed manifest albatross"
+    gold_paths: ["eval/fixtures/offline/manifest.md"]
+  - id: offline-rrf
+    query: "Reciprocal Rank Fusion barracuda"
+    gold_paths: ["eval/fixtures/offline/rrf.md"]
+  - id: offline-remember
+    query: "context_remember capybara"
+    gold_paths: ["eval/fixtures/offline/remember.md"]
+  - id: offline-graph
+    query: "IDEA Y FUENTES crystal constellation dromedary"
+    gold_paths: ["eval/fixtures/offline/graph.md"]
+  - id: offline-mcp-skills
+    query: "MCP Skills extension skills/list echidna"
+    gold_paths: ["eval/fixtures/offline/mcp-skills.md"]
+  - id: offline-fs
+    query: "mcpfs filesystem projection tools resources flamingo"
+    gold_paths: ["eval/fixtures/offline/fs.md"]
+  - id: offline-es-profile
+    lang: es
+    query: "perfil publico fuentes publicas escritura gaviota"
+    gold_paths: ["eval/fixtures/offline/profile-es.md"]
+  - id: offline-es-index
+    lang: es
+    query: "indice derivado reconstruir manifiesto hipopotamo"
+    gold_paths: ["eval/fixtures/offline/derived-index-es.md"]
+  - id: offline-chunks
+    query: "chunk keys stable syncs iguana"
+    gold_paths: ["eval/fixtures/offline/chunks.md"]
+  - id: offline-es-graph
+    lang: es
+    query: "diagrama interactivo IDEA Y FUENTES jaguar"
+    gold_paths: ["eval/fixtures/offline/graph-es.md"]

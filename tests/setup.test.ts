@@ -33,10 +33,18 @@ describe("setupProject (one-command client wiring)", () => {
 
     const result = await setupProject({ client: "vscode", dir, repoRoot });
     expect(result.client).toBe("vscode");
-    expect(result.files).toEqual([
-      join(dir, ".vscode", "mcp.json"),
-      join(dir, ".claude", "skills", "context-without-pretext", "SKILL.md"),
-    ]);
+    const skillRoot = join(dir, ".claude", "skills", "context-without-pretext");
+    expect(result.files[0]).toBe(join(dir, ".vscode", "mcp.json"));
+    expect(result.files).toEqual(
+      expect.arrayContaining([
+        join(skillRoot, "SKILL.md"),
+        join(skillRoot, "references", "tools.md"),
+        join(skillRoot, "references", "manifest.md"),
+        join(skillRoot, "references", "cli.md"),
+        join(skillRoot, "references", "troubleshooting.md"),
+        join(skillRoot, "scripts", "context.mjs"),
+      ]),
+    );
     expect(result.messages.some((line) => line.includes("VS Code"))).toBe(true);
 
     const config = JSON.parse(await readFile(join(dir, ".vscode", "mcp.json"), "utf8"));
@@ -49,10 +57,15 @@ describe("setupProject (one-command client wiring)", () => {
       env: { CONTEXT_PROFILE: "private" },
     });
 
-    const skill = await readFile(join(dir, ".claude", "skills", "context-without-pretext", "SKILL.md"), "utf8");
+    const skill = await readFile(join(skillRoot, "SKILL.md"), "utf8");
     expect(skill.startsWith("---\nname: context-without-pretext\n")).toBe(true);
     expect(skill).not.toContain("${CLAUDE_PLUGIN_ROOT}");
-    expect(skill).toContain(`${posix(repoRoot)}/scripts/cli.mjs`);
+    expect(skill).not.toContain("__CONTEXT_WITHOUT_PRETEXT_ROOT__");
+    expect(skill).toContain("references/tools.md");
+    const script = await readFile(join(skillRoot, "scripts", "context.mjs"), "utf8");
+    expect(script).not.toContain("__CONTEXT_WITHOUT_PRETEXT_ROOT__");
+    expect(script).toContain(`${posix(repoRoot)}`);
+    expect(existsSync(join(skillRoot, "references", "cli.md"))).toBe(true);
 
     await setupProject({ client: "vscode", dir, repoRoot });
     expect(JSON.parse(await readFile(join(dir, ".vscode", "mcp.json"), "utf8"))).toEqual(config);
@@ -76,7 +89,10 @@ describe("setupProject (one-command client wiring)", () => {
       args: [mcpServer],
       tools: ["*"],
     });
-    expect(existsSync(join(dir, ".claude", "skills", "context-without-pretext", "SKILL.md"))).toBe(true);
+    const skillRoot = join(dir, ".claude", "skills", "context-without-pretext");
+    expect(existsSync(join(skillRoot, "SKILL.md"))).toBe(true);
+    expect(existsSync(join(skillRoot, "references", "tools.md"))).toBe(true);
+    expect(existsSync(join(skillRoot, "scripts", "context.mjs"))).toBe(true);
     expect(result.messages.some((line) => line.includes("Copilot CLI"))).toBe(true);
   });
 

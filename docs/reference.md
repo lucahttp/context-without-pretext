@@ -54,14 +54,27 @@ context-without-pretext search "<query>" [--scope auto|memory|web|code|public_co
 context-without-pretext docs <library> <topic...> [--library-version V] [--limit N] [--budget TOKENS] [--json]
 context-without-pretext trace    <symbol> [--direction inbound|outbound|both] [--depth N] [--json]
 context-without-pretext graph    [--out FILE] [--profile NAME] [--json]
+context-without-pretext fs       [--out DIR] [--profile NAME] [--json]
 context-without-pretext remember --title T --content C [--description D] [--tag TAG]...
 context-without-pretext mcp [--manifest FILE] [--db FILE] [--profile NAME]   # stdio MCP server (alias: serve)
 context-without-pretext eval [--questions FILE] [--json] [--min-hit RATE] [--k N]
 ```
 
-Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--out FILE`, `--help`, `--version`. Remove the PATH command with `npm unlink -g context-without-pretext`.
+Global options: `--manifest FILE`, `--db FILE`, `--profile NAME`, `--offline`, `--json`, `--force`, `--out FILE`, `--help`, `--version`.
 
-`setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the skill into `.claude/skills/context-without-pretext/SKILL.md` with `${CLAUDE_PLUGIN_ROOT}` replaced by this checkout's path. `setup claude` only prints the plugin install commands. Run inside the Context Without Pretext source checkout itself, `setup` changes nothing (the repo already commits its own configs and skill).
+### MCP resources, skills extension and prompts
+
+Besides tools, the server exposes resources over standard `resources/list` / `resources/read`: `skill://context-without-pretext/SKILL.md`, its `references/*.md` and `scripts/context.mjs`, `context://manifest` (private raw YAML; public filtered to public sources) and `context://health`. It implements the MCP Skills extension (`io.modelcontextprotocol/skills`) with `skills/list`, `skills/get` and `resources/directory/read` (`directoryRead: true`), advertising the extension in `capabilities.extensions` (and `experimental` for older SDKs) plus a `server/discover` handler answering base protocol `2026-07-28`. The installed SDK still negotiates `2025-11-25`; the new methods are additive. Prompts `context_brief` (`topic`) and `remember_decision` (`decision`) are registered. Details: [MCP resources, skills extension and prompts](mcp-skills.md).
+
+### Filesystem projection
+
+`fs` writes `.context/fs/` (or `--out DIR`): `tools/<name>.mjs` + sh/cmd wrappers, `resources/context/{manifest.yaml,health.json}`, `skills/context-without-pretext/` and a local `search` catalog — an mcpfs-inspired cross-platform projection with no FUSE. Tool scripts support `--help`, named options, JSON argument or stdin, and call the CLI with the active profile. Details and differences from OpenAI mcpfs: [Filesystem projection](filesystem.md). Remove the PATH command with `npm unlink -g context-without-pretext`.
+
+`setup` is idempotent: it merges into existing client configs, keeps other servers, and copies the whole skill folder (SKILL.md + `references/` + `scripts/`) into `.claude/skills/context-without-pretext/`, rewriting the checkout-path placeholders. `setup claude` only prints the plugin install commands. Run inside the Context Without Pretext source checkout itself, `setup` changes nothing (the repo already commits its own configs and skill).
+
+### Package and release metadata
+
+`package.json` is publishable (`mcpName: io.github.lucahttp/context-without-pretext`, `files` list, `prepack` build) and `server.json` matches the official MCP Registry schema (`2025-12-11`). `npm publish` requires an npm login or `NPM_TOKEN`; the `Release` workflow runs on `v*` tags, publishes when `NPM_TOKEN` is present and creates a GitHub release. `npm run eval:offline` is the deterministic hash-embedding eval used in CI.
 
 ### IDEA Y FUENTES graph
 

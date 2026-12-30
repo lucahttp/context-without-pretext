@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type SetupClient = "vscode" | "copilot" | "opencode" | "claude";
@@ -62,17 +62,37 @@ async function writeJson(path: string, value: unknown): Promise<void> {
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
-/** Copy the skill into the project, baking this checkout's path in place of ${CLAUDE_PLUGIN_ROOT}. */
-async function installSkill(dir: string, repoRoot: string): Promise<string> {
-  const target = join(dir, ".claude", "skills", "context-without-pretext", "SKILL.md");
-  const source = join(repoRoot, ".claude", "skills", "context-without-pretext", "SKILL.md");
-  const content = (await readFile(source, "utf8")).replaceAll(
-    "${CLAUDE_PLUGIN_ROOT}",
-    toPosix(resolve(repoRoot)),
-  );
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, content, "utf8");
-  return target;
+async function listFiles(root: string, current = root): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(current, { withFileTypes: true })) {
+    const full = join(current, entry.name);
+    if (entry.isDirectory()) out.push(...(await listFiles(root, full)));
+    else if (entry.isFile()) out.push(relative(root, full).replace(/\\/g, "/"));
+  }
+  return out.sort();
+}
+
+/**
+ * Copy the whole skill folder (SKILL.md, references/, scripts/) into the project,
+ * baking this checkout's path in place of the placeholders. Progressive disclosure
+ * only works if the supporting files travel with SKILL.md.
+ */
+async function installSkill(dir: string, repoRoot: string): Promise<string[]> {
+  const sourceRoot = join(repoRoot, ".claude", "skills", "context-without-pretext");
+  const targetRoot = join(dir, ".claude", "skills", "context-without-pretext");
+  const root = toPosix(resolve(repoRoot));
+  const written: string[] = [];
+  for (const rel of await listFiles(sourceRoot)) {
+    const source = join(sourceRoot, rel);
+    const target = join(targetRoot, rel);
+    const content = (await readFile(source, "utf8"))
+      .replaceAll("__CONTEXT_WITHOUT_PRETEXT_ROOT__", root)
+      .replaceAll("${CLAUDE_PLUGIN_ROOT}", root);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content, "utf8");
+    written.push(target);
+  }
+  return written;
 }
 
 function clientLabel(client: SetupClient): string {
@@ -153,14 +173,16 @@ export async function setupProject(options: {
     await writeJson(configPath, config);
   }
 
-  const skillPath = await installSkill(dir, repoRoot);
+  const skillPaths = await installSkill(dir, repoRoot);
+  const skillPath = skillPaths.find((path) => path.endsWith("SKILL.md")) ?? skillPaths[0] ?? "";
   const cli = toPosix(join(repoRoot, "scripts", "cli.mjs"));
   return {
     client: options.client,
-    files: [configPath, skillPath],
+    files: [configPath, ...skillPaths],
     messages: [
       `wrote ${toPosix(configPath)}`,
-      `wrote ${toPosix(skillPath)}`,
+      `wrote ${skillPaths.length} skill files under ${toPosix(join(dir, ".claude", "skills", "context-without-pretext"))}`,
+      `skill entry: ${toPosix(skillPath)}`,
       `Open this project in ${clientLabel(options.client)} and ask your agent to use context-without-pretext.`,
       "Or prepare an index now: context-without-pretext init && context-without-pretext sync",
       `(without the PATH link: node "${cli}" init && node "${cli}" sync)`,

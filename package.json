@@ -1,10 +1,11 @@
 {
   "name": "context-without-pretext",
   "version": "0.1.0",
-  "description": "Local-first context router MCP: committed manifest, rebuildable hybrid index (BM25 + vectors) over notes, docs, code, cached web and adapter sources, with an agent skill.",
+  "description": "Local-first context router MCP: committed manifest, rebuildable hybrid index (BM25 + vectors) over notes, docs, code, cached web and adapter sources, with progressive-disclosure skill, MCP resources/skills and a filesystem projection.",
   "type": "module",
   "license": "MIT",
-  "private": true,
+  "mcpName": "io.github.lucahttp/context-without-pretext",
+  "keywords": ["mcp", "context", "rag", "embeddings", "reranker", "agent-skills", "bm25", "local-first"],
   "homepage": "https://github.com/lucahttp/context-without-pretext#readme",
   "repository": {
     "type": "git",
@@ -19,14 +20,25 @@
   "bin": {
     "context-without-pretext": "scripts/cli.mjs"
   },
+  "files": [
+    "dist",
+    "scripts",
+    ".claude",
+    "docs",
+    "context.index.yaml",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
     "init": "tsx src/cli/index.ts init",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "dev": "tsx src/cli/index.ts",
     "mcp": "tsx src/mcp/server.ts",
     "eval": "tsx src/cli/index.ts eval",
+    "eval:offline": "tsx src/cli/index.ts sync --manifest eval.offline.index.yaml --db .context/offline.db --offline && tsx src/cli/index.ts eval --manifest eval.offline.index.yaml --db .context/offline.db --questions eval/offline.questions.yaml --min-hit 0.8",
     "bakeoff": "tsx src/eval/bakeoff.ts",
     "sync": "tsx src/cli/index.ts sync",
     "health": "tsx src/cli/index.ts health"
